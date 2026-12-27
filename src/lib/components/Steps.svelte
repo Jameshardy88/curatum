@@ -35,7 +35,7 @@
 		right: calc(50% + 13px);
 		width: calc(100% - 26px);
 		height: 2px;
-		background: var(--line);
+		background: #4b5563;
 	}
 	li.done:not(:first-child)::before {
 		background: var(--good);
@@ -47,7 +47,7 @@
 		height: 22px;
 		margin: 0 auto 0.2rem;
 		border-radius: 50%;
-		border: 2px solid var(--line);
+		border: 2px solid #4b5563;
 		background: var(--card);
 		font-size: 0.75rem;
 		font-weight: 700;
@@ -59,16 +59,16 @@
 		color: var(--card);
 	}
 	.attention .dot {
-		background: var(--bad);
-		border-color: var(--bad);
-		color: var(--card);
+		background: #ef4444;
+		border-color: #ef4444;
+		color: #fff;
 	}
 	.attention .name {
 		color: var(--bad);
 		font-weight: 600;
 	}
 	.moving .dot {
-		border-color: var(--accent);
+		border-color: var(--accent-light);
 	}
 	.moving .name {
 		color: var(--ink);
@@ -78,12 +78,5 @@
 	.unknown .dot {
 		border-color: var(--muted);
 		border-style: dashed;
-	}
-	.sr {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
 	}
 </style>

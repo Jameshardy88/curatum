@@ -17,6 +17,8 @@ Run `npm test` and `npm run check` before committing.
 - `src/lib/quality.ts` accepting lower quality for one title. Pure functions.
 - `src/lib/raw.ts` the parts of each app's replies that are used. `src/lib/types.ts` shared shapes.
 - `src/lib/view.ts` trims the snapshot down for the screen, and makes links that work on phones.
+- `src/lib/press.svelte.ts` shared by every button: shows the reply as a pop-up message and refreshes.
+- `src/routes/+page.svelte` the list, `src/routes/title/[key]` one title's page. The look follows Seerr.
 - `src/lib/server/apps.ts` talks to each app. `snapshot.ts` collects everything. `actions.ts` the buttons.
 - `src/lib/server/db.ts` SQLite settings and history. `auth.ts` the shared password.
 - `tests/fake-apps.ts` the pretend apps. `tests/apps.test.ts` runs the real server code against them.

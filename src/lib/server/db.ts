@@ -123,16 +123,7 @@ export function addEvent(titleKey: string, label: string, text: string): void {
 	db.prepare('INSERT INTO events (title_key, label, text, at) VALUES (?, ?, ?, ?)').run(titleKey, label, text, new Date().toISOString());
 }
 
-/** The latest few lines of each title's story, newest first. */
-export function getStories(limit = 8): Record<string, StoryLine[]> {
-	const rows = db
-		.prepare(
-			`SELECT title_key, label, text, at FROM (
-				SELECT *, row_number() OVER (PARTITION BY title_key ORDER BY id DESC) AS n FROM events
-			) WHERE n <= ? ORDER BY title_key, n`
-		)
-		.all(limit) as (StoryLine & { title_key: string })[];
-	const out: Record<string, StoryLine[]> = {};
-	for (const { title_key, ...line } of rows) (out[title_key] ??= []).push(line);
-	return out;
+/** The latest few lines of a title's story, newest first. */
+export function getStory(titleKey: string, limit = 12): StoryLine[] {
+	return db.prepare('SELECT label, text, at FROM events WHERE title_key = ? ORDER BY id DESC LIMIT ?').all(titleKey, limit) as StoryLine[];
 }

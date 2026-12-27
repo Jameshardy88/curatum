@@ -2,23 +2,16 @@ import { fail } from '@sveltejs/kit';
 import { importFiles, lowerQuality, normalQuality, previewImport, rescan, searchAgain, tryAnother } from '#lib/server/actions.ts';
 import { AppError } from '#lib/server/apps.ts';
 import { hasPassword, isSignedIn, locked } from '#lib/server/auth.ts';
-import { getApp, getStories } from '#lib/server/db.ts';
 import { getSnapshot } from '#lib/server/snapshot.ts';
-import { APPS, type AppId } from '#lib/types.ts';
-import { publicUrl, viewTitles } from '#lib/view.ts';
+import { viewCards } from '#lib/view.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
-export const load: PageServerLoad = async ({ url }) => {
+export const load: PageServerLoad = async () => {
 	const s = await getSnapshot();
-	const { titles, counts } = viewTitles(s);
-	const stories = getStories();
 	return {
-		at: s.at,
 		health: s.health,
 		freeBytes: s.freeBytes,
-		counts,
-		titles: titles.map((t) => ({ ...t, story: stories[t.key] ?? [] })),
-		links: Object.fromEntries(APPS.map((id) => [id, publicUrl(getApp(id).url, url.hostname)])) as Record<AppId, string | undefined>,
+		titles: viewCards(s),
 		newHere: !hasPassword() || s.health.every((h) => h.status === 'unset')
 	};
 };

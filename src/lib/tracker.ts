@@ -45,10 +45,12 @@ const plainName = (s: string | undefined) => (s ?? '').toLowerCase().replace(/[^
 const fileName = (p: string | undefined) => p?.split(/[/\\]/).pop()?.toLowerCase();
 const age = (iso: string | undefined, now: Date) => (iso ? now.getTime() - Date.parse(iso) : Infinity);
 
-function posterOf(images: Series['images']): string | undefined {
-	const url = images?.find((i) => i.coverType === 'poster')?.remoteUrl;
-	if (!url?.startsWith('https://')) return undefined;
-	return url.replace('image.tmdb.org/t/p/original/', 'image.tmdb.org/t/p/w185/');
+function artOf(images: Series['images']): Pick<Title, 'poster' | 'backdrop'> {
+	const find = (type: string, size: string) => {
+		const url = images?.find((i) => i.coverType === type)?.remoteUrl;
+		return url?.startsWith('https://') ? url.replace('image.tmdb.org/t/p/original/', `image.tmdb.org/t/p/${size}/`) : undefined;
+	};
+	return { poster: find('poster', 'w342'), backdrop: find('fanart', 'w780') };
 }
 
 // ---------- One film or episode ----------
@@ -266,7 +268,7 @@ function filmTitle(m: Movie, requests: SeerrRequest[], raw: Raw, now: Date): Tit
 	);
 	if (!m.hasFile && !queue && requests.some((r) => r.status === 1)) state = PENDING;
 	return {
-		key, type: 'film', name: m.title, year: m.year, poster: posterOf(m.images), arrId: m.id, slug: m.titleSlug,
+		key, type: 'film', name: m.title, year: m.year, ...artOf(m.images), arrId: m.id, slug: m.titleSlug,
 		lowered: isLowered(raw.filmProfiles, m.qualityProfileId),
 		...requestInfo(requests, m.added),
 		items: [{ key, label: m.title, arrId: m.id, downloadId: queue?.downloadId, state }],
@@ -301,7 +303,7 @@ function showTitle(s: Series, requests: SeerrRequest[], raw: Raw, now: Date): Ti
 	}
 	items.sort((a, b) => a.season! - b.season! || a.episode! - b.episode!);
 	return {
-		key, type: 'tv', name: s.title, year: s.year, poster: posterOf(s.images), arrId: s.id, slug: s.titleSlug,
+		key, type: 'tv', name: s.title, year: s.year, ...artOf(s.images), arrId: s.id, slug: s.titleSlug,
 		lowered: isLowered(raw.tvProfiles, s.qualityProfileId),
 		...requestInfo(requests, s.added), items,
 		// Replaced by summarise(), except when it's waiting for approval.
@@ -333,7 +335,7 @@ function requestOnlyTitle(requests: SeerrRequest[], raw: Raw): Title | undefined
 	const key = `${type}:${tmdb}`;
 	const name = d?.name ?? (type === 'film' ? 'A film' : 'A TV show');
 	return {
-		key, type, name, year: d?.year, poster: d?.poster, ...requestInfo(requests),
+		key, type, name, year: d?.year, poster: d?.poster, backdrop: d?.backdrop, ...requestInfo(requests),
 		items: [{ key, label: name, state }], state, readyCount: 0
 	};
 }

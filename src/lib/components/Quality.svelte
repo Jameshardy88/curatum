@@ -1,6 +1,7 @@
 <!-- Accept a lower picture quality for one title, or go back to normal. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { press } from '#lib/press.svelte.ts';
 
 	interface Props {
 		title: { key: string; type: 'film' | 'tv'; lowered?: boolean; canLower: boolean };
@@ -23,13 +24,10 @@
 			<form
 				method="POST"
 				action="/?/{title.lowered ? 'normal' : 'lower'}"
-				use:enhance={() => {
-					busy = true;
-					return async ({ update }) => {
-						await update();
-						busy = sure = false;
-					};
-				}}
+				use:enhance={press(
+					() => (busy = true),
+					() => void (busy = sure = false)
+				)}
 			>
 				<input type="hidden" name="title" value={title.key} />
 				{#if title.lowered}
@@ -50,9 +48,6 @@
 {/if}
 
 <style>
-	.quality {
-		margin-top: 0.6rem;
-	}
 	p {
 		margin: 0 0 0.5rem;
 	}

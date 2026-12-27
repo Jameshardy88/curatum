@@ -1,46 +1,88 @@
 // Trims the full picture down to what the tracking screen needs.
 
-import type { AppId, Item, Snapshot, Title } from '#lib/types.ts';
+import type { AppId, Item, Kind, Snapshot, State, Title } from '#lib/types.ts';
 
-export type Tab = 'attention' | 'moving' | 'ready';
+export const TABS = ['attention', 'moving', 'ready'] as const;
+export type Tab = (typeof TABS)[number];
+export const TAB_NAMES: Record<Tab, string> = { attention: 'Needs attention', moving: 'On its way', ready: 'Ready to watch' };
 const MAX_READY = 100;
 
 export interface Season {
 	season: number;
 	ready: number;
+	total: number;
 	/** Empty when the whole season is ready, as there's nothing to say about each one. */
 	items: Item[];
 }
-export type TitleView = Omit<Title, 'items' | 'arrId'> & { tab: Tab; total: number; single?: Item; seasons: Season[]; sharing: Record<string, number>; canLower: boolean };
 
-export function tabOf(t: Title): Tab {
+/** What a card in the list needs. */
+export type CardView = Omit<Title, 'items' | 'arrId'> & {
+	tab: Tab;
+	total: number;
+	/** The one thing in it, for films and anything without episodes. */
+	single?: Item;
+	/** A word or two for the coloured label. */
+	label: string;
+	canLower: boolean;
+};
+/** What a title's own page needs. */
+export type TitleView = CardView & { seasons: Season[]; sharing: Record<string, number> };
+
+export function tabOf(t: Pick<Title, 'state'>): Tab {
 	if (t.state.kind === 'attention') return 'attention';
 	return t.state.kind === 'ready' || t.state.code === 'filed-unchecked' ? 'ready' : 'moving';
 }
 
-export function viewTitle({ items, arrId, ...t }: Title): TitleView {
-	const single = items.length === 1 && items[0].season === undefined ? items[0] : undefined;
-	const seasons = single
+/** The tab asked for, or else the most useful one with something in it. */
+export const pickTab = (asked: string | null, counts: Record<Tab, number>): Tab =>
+	TABS.find((t) => t === asked) ?? TABS.find((t) => counts[t]) ?? 'attention';
+
+const LABELS: Record<string, string> = {
+	approval: 'Needs approval', notsent: 'Not sent', notinarr: 'Missing', unmonitored: 'Not looking', unreleased: 'Not out yet',
+	notfound: 'Not found', searching: 'Searching', starting: 'Starting', queued: 'Queued', delay: 'Waiting', downloading: 'Downloading',
+	stalled: 'Stalled', paused: 'Paused', fake: 'Fake file', failed: 'Failed', novideo: 'No video', cantfile: 'Needs import',
+	importing: 'Importing', filed: 'Not in Jellyfin', ready: 'Ready', none: 'Nothing yet'
+};
+const KINDS: Record<Kind, string> = { attention: 'Problem', moving: 'On its way', waiting: 'Waiting', unknown: "Can't check", ready: 'Ready' };
+
+export function labelOf(s: State): string {
+	return s.progress !== undefined ? `${s.progress}%` : (LABELS[s.code] ?? KINDS[s.kind]);
+}
+
+export function viewCard({ items, arrId, ...t }: Title): CardView {
+	return {
+		...t,
+		tab: tabOf(t),
+		total: items.length,
+		single: items.length === 1 && items[0].season === undefined ? items[0] : undefined,
+		label: labelOf(t.state),
+		canLower: !!arrId && !t.lowered && items.some((i) => i.state.code === 'notfound')
+	};
+}
+
+export function viewTitle(t: Title): TitleView {
+	const card = viewCard(t);
+	const seasons = card.single
 		? []
-		: [...Map.groupBy(items, (i) => i.season ?? 0)].map(([season, list]) => {
+		: [...Map.groupBy(t.items, (i) => i.season ?? 0)].map(([season, list]) => {
 				const ready = list.filter((i) => i.state.kind === 'ready').length;
-				return { season, ready, items: ready === list.length ? [] : list };
+				return { season, ready, total: list.length, items: ready === list.length ? [] : list };
 			});
 	// How many episodes are in each download, so nobody is surprised when a box set goes.
 	const sharing: Record<string, number> = {};
-	for (const i of items) if (i.downloadId) sharing[i.downloadId] = (sharing[i.downloadId] ?? 0) + 1;
-	return { ...t, tab: tabOf({ ...t, items }), total: items.length, single, seasons: seasons.reverse(), sharing, canLower: !!arrId && !t.lowered && items.some((i) => i.state.code === 'notfound') };
+	for (const i of t.items) if (i.downloadId) sharing[i.downloadId] = (sharing[i.downloadId] ?? 0) + 1;
+	return { ...card, seasons: seasons.reverse(), sharing };
 }
 
-export function viewTitles(s: Snapshot): { titles: TitleView[]; counts: Record<Tab, number> } {
+export function countTabs(titles: Title[]): Record<Tab, number> {
 	const counts: Record<Tab, number> = { attention: 0, moving: 0, ready: 0 };
-	const titles: TitleView[] = [];
-	for (const t of s.titles) {
-		const v = viewTitle(t);
-		if (++counts[v.tab] > MAX_READY && v.tab === 'ready') continue;
-		titles.push(v);
-	}
-	return { titles, counts };
+	for (const t of titles) counts[tabOf(t)]++;
+	return counts;
+}
+
+export function viewCards(s: Snapshot): CardView[] {
+	let ready = 0;
+	return s.titles.map(viewCard).filter((t) => t.tab !== 'ready' || ++ready <= MAX_READY);
 }
 
 /**

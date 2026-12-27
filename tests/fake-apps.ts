@@ -25,9 +25,10 @@ export function fakeWorld() {
 		]
 	});
 	const profiles: Record<string, any[]> = { sonarr: [profile()], radarr: [profile()] };
+	const art = (id: number) => [{ coverType: 'poster', remoteUrl: `https://image.tmdb.org/t/p/original/poster-${id}.jpg` }, { coverType: 'fanart', remoteUrl: `https://image.tmdb.org/t/p/original/fanart-${id}.jpg` }];
 	const film = (id: number, title: string, more = {}) => ({
 		id, title, year: 2024, qualityProfileId: 4, tmdbId: 1000 + id, titleSlug: String(1000 + id), monitored: true, hasFile: false,
-		isAvailable: true, added: at(-20), digitalRelease: at(-60), images: [], ...more
+		isAvailable: true, added: at(-20), digitalRelease: at(-60), images: art(id), ...more
 	});
 	const movies = [
 		film(1, 'The Lost Legion', { hasFile: true, movieFile: { relativePath: 'The Lost Legion.mkv', dateAdded: at(-3) } }),
@@ -45,8 +46,8 @@ export function fakeWorld() {
 		{ id: 73, movieId: 8, title: 'Gladiator.School.2024', status: 'completed', trackedDownloadStatus: 'warning', trackedDownloadState: 'importBlocked', downloadId: 'AAA8', size: 2.7e9, sizeleft: 0, statusMessages: [{ title: 'x', messages: ['Found matching movie via grab history, but release was matched to movie by ID. Manual Import required.'] }] }
 	];
 	const series = [
-		{ id: 1, qualityProfileId: 4, title: 'House of Marius', year: 2023, tvdbId: 501, tmdbId: 601, titleSlug: 'house-of-marius', monitored: true, added: at(-200), previousAiring: at(-3), nextAiring: at(4), images: [], statistics: { episodeCount: 8, episodeFileCount: 4 } },
-		{ id: 2, qualityProfileId: 4, title: 'Baths and Recreation', year: 2020, tvdbId: 502, tmdbId: 602, titleSlug: 'baths', monitored: true, added: at(-400), previousAiring: at(-300), images: [], statistics: { episodeCount: 2, episodeFileCount: 2 } }
+		{ id: 1, qualityProfileId: 4, title: 'House of Marius', year: 2023, tvdbId: 501, tmdbId: 601, titleSlug: 'house-of-marius', monitored: true, added: at(-200), previousAiring: at(-3), nextAiring: at(4), images: art(20), statistics: { episodeCount: 8, episodeFileCount: 4 } },
+		{ id: 2, qualityProfileId: 4, title: 'Baths and Recreation', year: 2020, tvdbId: 502, tmdbId: 602, titleSlug: 'baths', monitored: true, added: at(-400), previousAiring: at(-300), images: art(21), statistics: { episodeCount: 2, episodeFileCount: 2 } }
 	];
 	const ep = (id: number, s: number, e: number, more = {}) => ({ id, seasonNumber: s, episodeNumber: e, title: `Part ${e}`, airDateUtc: at(-30 + e), hasFile: false, monitored: true, ...more });
 	const episodes: Record<number, unknown[]> = {

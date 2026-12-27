@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { APP_NAMES, type AppId, type ImportFile, type State } from '#lib/types.ts';
+	import { press } from '#lib/press.svelte.ts';
 	import { linkFor } from '#lib/view.ts';
 
 	interface Props {
@@ -36,19 +37,15 @@
 			<form
 				method="POST"
 				action="/?/{action === 'import' && !preview ? 'look' : action}"
-				use:enhance={() => {
-					busy = true;
-					return async ({ result, update }) => {
-						const found = result.type === 'success' ? (result.data?.preview as typeof preview) : undefined;
-						// Looking inside a download only shows what's there. Nothing has changed yet.
-						if (found) preview = found;
-						else {
-							await update();
-							preview = undefined;
-						}
+				use:enhance={press(
+					() => (busy = true),
+					(data) => {
 						busy = sure = false;
-					};
-				}}
+						// Looking inside a download only shows what's there. Nothing has changed yet.
+						preview = data?.preview as typeof preview;
+						return !!preview;
+					}
+				)}
 			>
 				<input type="hidden" name="title" value={title.key} />
 				<input type="hidden" name="item" value={item ?? ''} />
@@ -91,8 +88,8 @@
 {/if}
 
 <style>
-	.fix {
-		margin-top: 0.6rem;
+	.fix:empty {
+		display: none;
 	}
 	.ask {
 		margin: 0 0 0.5rem;

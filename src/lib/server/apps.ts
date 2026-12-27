@@ -104,11 +104,12 @@ export const seerr = {
 		return out;
 	},
 	async details(type: 'movie' | 'tv', tmdbId: number): Promise<SeerrDetails> {
-		const d = await json<{ title?: string; name?: string; releaseDate?: string; firstAirDate?: string; posterPath?: string }>('seerr', `/api/v1/${type}/${tmdbId}`);
+		const d = await json<{ title?: string; name?: string; releaseDate?: string; firstAirDate?: string; posterPath?: string; backdropPath?: string }>('seerr', `/api/v1/${type}/${tmdbId}`);
 		return {
 			name: d.title ?? d.name ?? 'Unknown title',
 			year: Number((d.releaseDate ?? d.firstAirDate ?? '').slice(0, 4)) || undefined,
-			poster: d.posterPath ? `https://image.tmdb.org/t/p/w185${d.posterPath}` : undefined
+			poster: d.posterPath ? `https://image.tmdb.org/t/p/w342${d.posterPath}` : undefined,
+			backdrop: d.backdropPath ? `https://image.tmdb.org/t/p/w780${d.backdropPath}` : undefined
 		};
 	}
 };

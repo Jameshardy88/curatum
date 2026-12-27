@@ -68,6 +68,8 @@ export interface Title {
 	name: string;
 	year?: number;
 	poster?: string;
+	/** Wide artwork, shown behind the title. */
+	backdrop?: string;
 	requestedBy: string[];
 	/** When it was requested or added. Used for ordering. */
 	addedAt?: string;

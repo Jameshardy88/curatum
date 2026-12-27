@@ -129,6 +129,7 @@ export interface SeerrDetails {
 	name: string;
 	year?: number;
 	poster?: string;
+	backdrop?: string;
 }
 
 export interface Torrent {

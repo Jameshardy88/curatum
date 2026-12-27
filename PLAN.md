@@ -52,6 +52,10 @@ The household, on phones, tablets and desktops. Runs on the home NAS, reached ov
 - Free disk space.
 - If one app is down, the rest of the screen still works and says what it can't check.
 
+### Look
+- Modelled on Seerr: dark slate, artwork behind each card, coloured labels, menu along the bottom on
+  phones and down the side on bigger screens. Each title has its own page.
+
 ## Version 2: choose it here too
 
 - Search for a film or show and request it, through Seerr.

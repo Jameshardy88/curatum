@@ -1,0 +1,104 @@
+# Curatum plan
+
+The name is Latin for "looked after".
+
+## What it's for
+
+One screen that answers "I requested it, so where is it?", with a button to fix it.
+
+It sits on top of the apps already on the NAS. They keep doing the searching, downloading and
+filing. If this app breaks or is switched off, everything else carries on as normal.
+
+## Who it's for
+
+The household, on phones, tablets and desktops. Runs on the home NAS, reached over Tailscale.
+
+## Version 1: see it and nudge it
+
+### Tracking screen
+- One card per film or TV request. A series opens up to show each episode.
+- Each card shows five steps: Requested, Found, Downloaded, Imported, In Jellyfin.
+- The step it's stuck on is highlighted, with the reason in plain English.
+- Filters: Needs attention (shown first), On its way, Ready to watch.
+- Titles added directly in Sonarr or Radarr show up too, not only requests.
+
+### Plain English reasons
+
+| What's happening | What the card says | Button offered |
+|---|---|---|
+| Request not approved yet | Waiting for approval | Open Seerr |
+| Not released yet | Not out yet, due 14 March | None needed |
+| Not being monitored | Nobody is looking for this one | Open Sonarr or Radarr |
+| Nothing suitable found | No good copies found yet | Search again |
+| Download stalled | Nobody is sharing this copy right now | Try another copy |
+| Contains an .exe | Fake file. Don't open it | Try another copy |
+| Downloaded, can't be filed | Downloaded, but couldn't be moved into the library | Open Sonarr or Radarr |
+| Filed, but not in Jellyfin | Ready, but Jellyfin hasn't noticed it | Rescan Jellyfin |
+| Anything not recognised | The original message, word for word | Open the app |
+
+### Buttons
+- **Search again**: asks Sonarr or Radarr to look for a copy now.
+- **Try another copy**: deletes this download, blocks it from being picked again, and searches for
+  a different one. Always asks "are you sure?" first.
+- **Rescan Jellyfin**: tells Jellyfin to look for new files.
+
+### Health strip
+- A tick or cross along the top for each app: Seerr, Prowlarr, Sonarr, Radarr, qBittorrent, Jellyfin.
+- Warnings the apps raise themselves, such as a torrent site not responding.
+- Free disk space.
+- If one app is down, the rest of the screen still works and says what it can't check.
+
+## Version 2: choose it here too
+
+- Search for a film or show and request it, through Seerr.
+- "Show me the copies": see every copy found, why any were rejected, and pick one by hand.
+- Phone notifications: "ready to watch" and "needs attention".
+- Music, through Lidarr. There is no music library in Jellyfin, so tracking stops at Imported.
+
+## Version 3: fix itself
+
+- Optional and off by default, with a log of everything it did.
+- Replace confirmed fakes automatically.
+- Replace downloads that have been stalled for more than a day.
+- A limit on retries per title, so it can't go round in circles.
+
+## Safety
+
+- Never deletes anything from the finished library. It only removes downloads that haven't been filed.
+- Keys for each app stay on the NAS and are never sent to the phone or saved in the code.
+- Tailscale only. Never opened to the internet.
+- One password for the buttons that change things, as this app can delete downloads. Viewing is open.
+
+## How it's built
+
+- Same setup as Forkcast: SvelteKit, SQLite and Docker, in its own separate project.
+- Checks the apps about every 30 seconds while someone is looking, and every few minutes otherwise.
+- The small database holds settings and a history of each title's steps. The apps stay the source of truth.
+- Reaches the other apps at 172.17.0.1, which stays the same if the NAS changes network.
+
+| App | Port | Used for |
+|---|---|---|
+| Seerr | 5055 | Requests and approvals |
+| Prowlarr | 9696 | Torrent site health |
+| Sonarr | 8989 | TV: searches, queue, history, filing |
+| Radarr | 7878 | Films: searches, queue, history, filing |
+| qBittorrent | 44467 | Speed, progress, number of people sharing |
+| Jellyfin | 8096 | Is it ready to watch? Rescan |
+
+How one title is followed: Seerr, Sonarr, Radarr and Jellyfin share the same film and TV ID numbers.
+Sonarr and Radarr also record each download's ID, which matches it to qBittorrent.
+
+## Build order
+
+1. Connect to all six apps and show the health strip. Proves the connections work.
+2. Follow one title through every step. The riskiest part, so it comes early.
+3. Tracking screen and plain English reasons, using made-up examples for testing.
+4. The three buttons.
+5. Install on the NAS and compare against real stuck downloads.
+
+Version 1 is done when any stuck title shows the right reason without opening another app.
+
+## To decide
+
+- Should everyone see every request, or only their own? Suggested: everyone sees everything.
+- Is a password on the buttons wanted? Suggested: yes.

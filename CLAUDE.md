@@ -25,7 +25,8 @@ Run `npm test` and `npm run check` before committing.
 
 ## Rules
 
-- Never delete from the finished library. Only unfinished queue entries, after checking the live queue.
+- Only `removeTitle` may delete from the finished library, and only the number of files the person agreed to.
+  Everything else only deletes unfinished queue entries, after checking the live queue.
 - Never send keys to the browser, log them, or put them in error messages. Run app messages through `hideKeys`.
 - Every action that changes something checks `isSignedIn`.
 - One app being down must not break the rest. Unknown is not the same as stuck.

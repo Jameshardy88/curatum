@@ -1,6 +1,7 @@
 <!-- One title in the list. Tapping it opens its page; the buttons work from here too. -->
 <script lang="ts">
 	import Fix from '#lib/components/Fix.svelte';
+	import Remove from '#lib/components/Remove.svelte';
 	import Quality from '#lib/components/Quality.svelte';
 	import { STEPS, type AppId } from '#lib/types.ts';
 	import type { CardView } from '#lib/view.ts';
@@ -41,6 +42,7 @@
 			<Fix state={t.state} title={t} item={t.single?.key} canReplace={t.single ? !!t.single.downloadId : false} {signedIn} {links} />
 		{/if}
 		{#if t.canLower}<Quality title={t} {signedIn} />{/if}
+		{#if t.state.kind === 'attention'}<Remove title={t} {signedIn} />{/if}
 	</div>
 </article>
 

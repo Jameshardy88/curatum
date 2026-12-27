@@ -9,6 +9,9 @@
 
 	let { data, children }: LayoutProps = $props();
 
+	// The page's own numbers are the freshest, so the badge always matches the list.
+	const counts = $derived<LayoutProps['data']['counts']>(page.data.counts ?? data.counts);
+
 	const icons = {
 		attention: 'M12 9v4m0 4h.01M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z',
 		moving: 'M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2',
@@ -17,7 +20,7 @@
 	};
 	const short = { attention: 'Attention', moving: 'On its way', ready: 'Ready' };
 	const here = $derived(
-		page.url.pathname === '/' ? pickTab(page.url.searchParams.get('tab'), data.counts) : page.url.pathname.startsWith('/settings') ? 'settings' : (page.data.title?.tab ?? '')
+		page.url.pathname === '/' ? pickTab(page.url.searchParams.get('tab'), counts) : page.url.pathname.startsWith('/settings') ? 'settings' : (page.data.title?.tab ?? '')
 	);
 
 	// Keep things up to date while someone is looking.
@@ -45,10 +48,10 @@
 		<a class={['item', here === t && 'on']} href="/?tab={t}" aria-current={here === t ? 'page' : undefined}>
 			<span class="icon">
 				{@render icon(icons[t])}
-				{#if t === 'attention' && data.counts[t]}<span class="badge">{data.counts[t]}</span>{/if}
+				{#if t === 'attention' && counts[t]}<span class="badge">{counts[t]}</span>{/if}
 			</span>
 			<span class="short">{short[t]}</span>
-			<span class="long">{TAB_NAMES[t]} <span class="muted">{data.counts[t]}</span></span>
+			<span class="long">{TAB_NAMES[t]} <span class="muted">{counts[t]}</span></span>
 		</a>
 	{/each}
 	<a class={['item', here === 'settings' && 'on']} href="/settings" aria-current={here === 'settings' ? 'page' : undefined}>

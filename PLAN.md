@@ -44,6 +44,9 @@ The household, on phones, tablets and desktops. Runs on the home NAS, reached ov
   replaces anything already there.
 - **Accept lower quality**: also takes DVD, ordinary TV and 720p for one film or show, then searches
   again. Works by giving that title its own copy of its usual quality profile. Can be undone.
+- **Remove**: takes a title out of every app: Seerr, Sonarr or Radarr, qBittorrent, the library and
+  Jellyfin. Says exactly what would go before you confirm. Shows with some episodes ready also offer
+  "Keep those, stop looking for the rest".
 - **Rescan Jellyfin**: tells Jellyfin to look for new files.
 
 ### Health strip
@@ -72,7 +75,8 @@ The household, on phones, tablets and desktops. Runs on the home NAS, reached ov
 
 ## Safety
 
-- Never deletes anything from the finished library. It only removes downloads that haven't been filed.
+- Only Remove can delete from the finished library, and only after saying how many films or episodes
+  would go. Everything else only removes downloads that haven't been filed.
 - Keys for each app stay on the NAS and are never sent to the phone or saved in the code.
 - Tailscale only. Never opened to the internet.
 - One password for the buttons that change things, as this app can delete downloads. Viewing is open.

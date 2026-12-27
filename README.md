@@ -24,8 +24,8 @@ GitHub builds the app each time the `main` branch changes, and the NAS downloads
 ## Good to know
 
 - Anyone on your Tailscale network can look. The password is only for Settings and the buttons.
-- "Try another copy" deletes an unfinished download and blocks that copy. Nothing here ever deletes
-  from your finished library.
+- "Try another copy" deletes an unfinished download and blocks that copy. Only "Remove"
+  can delete from your finished library, and it tells you what would go first.
 - The keys are in the project's `data` folder. Don't share that folder, and never open Curatum to
   the internet.
 - History starts from when you first run it.

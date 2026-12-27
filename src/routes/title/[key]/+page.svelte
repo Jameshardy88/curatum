@@ -2,6 +2,7 @@
 	import { afterNavigate } from '$app/navigation';
 	import Fix from '#lib/components/Fix.svelte';
 	import Quality from '#lib/components/Quality.svelte';
+	import Remove from '#lib/components/Remove.svelte';
 	import Steps from '#lib/components/Steps.svelte';
 	import { ago } from '#lib/ago.ts';
 	import { TAB_NAMES, labelOf } from '#lib/view.ts';
@@ -57,6 +58,7 @@
 			<Fix state={t.state} title={t} item={t.single?.key} canReplace={t.single ? !!t.single.downloadId : false} signedIn={data.signedIn} links={data.links} />
 		{/if}
 		<Quality title={t} signedIn={data.signedIn} />
+		<Remove title={t} signedIn={data.signedIn} leave />
 	</div>
 </section>
 

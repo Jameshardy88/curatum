@@ -9,7 +9,7 @@ process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'curatum-'));
 const world = fakeWorld();
 const db = await import('#lib/server/db.ts');
 const { refresh } = await import('#lib/server/snapshot.ts');
-const { importFiles, lowerQuality, normalQuality, previewImport, searchAgain, tryAnother } = await import('#lib/server/actions.ts');
+const { importFiles, lowerQuality, normalQuality, previewImport, previewRemoval, removeTitle, searchAgain, tryAnother } = await import('#lib/server/actions.ts');
 const { resetSignIns } = await import('#lib/server/apps.ts');
 
 beforeAll(async () => {
@@ -109,14 +109,62 @@ it('accepts lower quality for one title only, and can go back', async () => {
 	expect(world.profiles.radarr).toHaveLength(2);
 });
 
+it('removes nothing if any app cannot be checked, or the library has changed', async () => {
+	const deletes = () => world.log.filter((l) => l.method === 'DELETE' || l.path.endsWith('/delete')).length;
+	const before = deletes();
+	world.down.add('seerr');
+	await expect(removeTitle('film:1002', false, 0)).rejects.toThrow("Nothing was removed, as Seerr couldn't be checked");
+	world.down.clear();
+	await expect(removeTitle('film:1001', false, 0)).rejects.toThrow('library has changed');
+	await expect(removeTitle('film:1001', false, NaN)).rejects.toThrow('library has changed');
+	expect(deletes()).toBe(before);
+	await refresh();
+});
+
+it('gives up on missing episodes but keeps the finished ones', async () => {
+	world.requests.push({ ...world.requests[6], id: 8, media: { id: 908, tmdbId: 601, status: 4 } });
+	await refresh();
+	expect(await previewRemoval('tv:601')).toEqual({ files: 4, downloads: 1, requests: 1, canKeep: true });
+	await removeTitle('tv:601', true, 4);
+	expect(world.series.some((s) => s.id === 1)).toBe(true);
+	expect(world.tvQueue).toHaveLength(0);
+	expect(world.requests.some((r) => r.id === 8)).toBe(false);
+	// Aired and missing episodes are off. The one that isn't out yet is still wanted.
+	expect(world.log.findLast((l) => l.path === '/api/v3/episode/monitor')!.body).toMatchObject({ monitored: false, episodeIds: [23, 24, 25, 26, 1] });
+	const show = (await refresh()).titles.find((t) => t.key === 'tv:601');
+	expect(show?.items.filter((i) => i.state.kind === 'attention').map((i) => i.state.code) ?? []).toEqual([]);
+});
+
+it('removes a title from every app, and only deletes library files it said it would', async () => {
+	// Nothing in the library, so its folder is left alone.
+	expect(await previewRemoval('film:1002')).toEqual({ files: 0, downloads: 0, requests: 1, canKeep: false });
+	await removeTitle('film:1002', false, 0);
+	expect(world.log.findLast((l) => l.method === 'DELETE')!.path).toBe('/api/v3/movie/2?deleteFiles=false&addImportExclusion=true');
+	// A download in progress goes too.
+	await removeTitle('film:1007', false, 0);
+	expect(world.filmQueue.some((q) => q.movieId === 7)).toBe(false);
+	// One that's finished: file, torrent, request and all.
+	expect((await previewRemoval('film:1001')).files).toBe(1);
+	await removeTitle('film:1001', false, 1);
+	expect(world.log.findLast((l) => l.method === 'DELETE')!.path).toBe('/api/v3/movie/1?deleteFiles=true&addImportExclusion=true');
+	expect(world.torrents.map((t) => t.hash)).not.toContain('aaa1');
+	expect(world.log.at(-1)!.path).toBe('/Library/Refresh');
+	// Only ever a request.
+	await removeTitle('film:2001', false, 0);
+	expect(world.requests.map((r) => r.id)).not.toContain(4);
+	const names = Object.keys(await codes());
+	for (const n of ['Aqueduct', 'Via Appia', 'The Lost Legion', 'Forum Romance']) expect(names).not.toContain(n);
+	expect(names).toContain('The Senator');
+});
+
 it('carries on when apps are down', async () => {
 	world.down.add('radarr').add('jellyfin');
 	const s = await refresh();
 	expect(s.health.filter((h) => h.status === 'down').map((h) => h.id)).toEqual(['radarr', 'jellyfin']);
-	expect(s.titles.find((t) => t.key === 'film:1002')!.state).toMatchObject({ kind: 'unknown', text: "Radarr can't be checked right now" });
+	expect(s.titles.find((t) => t.key === 'film:1005')!.state).toMatchObject({ kind: 'unknown', text: "Radarr can't be checked right now" });
 	expect(s.titles.find((t) => t.key === 'tv:602')!.state.code).toBe('filed-unchecked');
 	world.down.clear();
-	expect((await codes())['The Lost Legion']).toBe('ready');
+	expect((await codes())['The Senator']).toBe('unmonitored');
 });
 
 it('does not keep retrying a refused qBittorrent password', async () => {

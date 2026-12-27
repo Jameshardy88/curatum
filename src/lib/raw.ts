@@ -120,7 +120,7 @@ export interface SeerrRequest {
 	type: 'movie' | 'tv';
 	createdAt?: string;
 	/** Seerr's media status: 1 unknown, 2 pending, 3 processing, 4 part available, 5 available, 7 deleted */
-	media?: { tmdbId?: number; tvdbId?: number | null; status?: number };
+	media?: { id?: number; tmdbId?: number; tvdbId?: number | null; status?: number };
 	seasons?: { seasonNumber: number }[];
 	requestedBy?: { displayName?: string };
 }

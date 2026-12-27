@@ -72,7 +72,7 @@ export function fakeWorld() {
 		],
 		BBB2: [{ path: '/downloads/House.of.Marius.S02E05.mkv', size: 9e8, series: { id: 1 }, episodes: [{ id: 25, seasonNumber: 2, episodeNumber: 5 }], quality, rejections: [] }]
 	};
-	const request = (id: number, type: string, tmdbId: number, status: number, mediaStatus: number, who = 'Alex') => ({ id, type, status, createdAt: at(-id), media: { tmdbId, status: mediaStatus }, seasons: type === 'tv' ? [{ seasonNumber: 1 }] : [], requestedBy: { displayName: who } });
+	const request = (id: number, type: string, tmdbId: number, status: number, mediaStatus: number, who = 'Alex') => ({ id, type, status, createdAt: at(-id), media: { id: 900 + id, tmdbId, status: mediaStatus }, seasons: type === 'tv' ? [{ seasonNumber: 1 }] : [], requestedBy: { displayName: who } });
 	const requests = [
 		request(1, 'movie', 1001, 5, 5), request(2, 'movie', 1002, 2, 3, 'Sam'), request(3, 'movie', 1005, 2, 3),
 		request(4, 'movie', 2001, 1, 2, 'Sam'), request(5, 'movie', 2002, 3, 1), request(6, 'movie', 2003, 5, 5),
@@ -88,6 +88,7 @@ export function fakeWorld() {
 		s2: [{ Id: 'e4', ParentIndexNumber: 1, IndexNumber: 1 }, { Id: 'e5', ParentIndexNumber: 1, IndexNumber: 2 }]
 	};
 	const torrents = [
+		{ hash: 'aaa1', state: 'uploading', progress: 1, dlspeed: 0, num_seeds: 3 },
 		{ hash: 'aaa7', state: 'downloading', progress: 0.42, dlspeed: 3_400_000, num_seeds: 18 },
 		{ hash: 'bbb1', state: 'stalledDL', progress: 0.4, dlspeed: 0, num_seeds: 0 }
 	];
@@ -104,6 +105,20 @@ export function fakeWorld() {
 			const keep = (queue as { downloadId: string }[]).filter((q) => q.downloadId !== gone.downloadId);
 			queue.splice(0, queue.length, ...(keep as never[]));
 			return {};
+		}
+		if (path.startsWith('/history/')) return { body: path.endsWith('/movie') && url.searchParams.get('movieId') === '1' ? [{ downloadId: 'AAA1' }, { downloadId: 'AAA1' }] : [] };
+		if (path === '/episode/monitor' && req.method === 'PUT') {
+			const { episodeIds, monitored } = JSON.parse(body);
+			for (const e of Object.values(episodes).flat() as { id: number; monitored: boolean }[]) if (episodeIds.includes(e.id)) e.monitored = monitored;
+			return { status: 202, body: [] };
+		}
+		const doomed = req.method === 'DELETE' && path.match(/^\/(movie|series)\/(\d+)$/);
+		if (doomed) {
+			const list: { id: number }[] = doomed[1] === 'movie' ? movies : series;
+			const i = list.findIndex((x) => x.id === Number(doomed[2]));
+			if (i < 0) return { status: 404 };
+			list.splice(i, 1);
+			return { body: {} };
 		}
 		if (path === '/qualityprofile') {
 			if (req.method === 'GET') return { body: profiles[app] };
@@ -131,6 +146,12 @@ export function fakeWorld() {
 		prowlarr: (req, url) => arrReply('prowlarr', req, url),
 		seerr(req, url) {
 			if (req.headers['x-api-key'] !== KEY) return { status: 403 };
+			const gone = req.method === 'DELETE' && url.pathname.match(/^\/api\/v1\/(request|media)\/(\d+)$/);
+			if (gone) {
+				const i = requests.findIndex((r) => (gone[1] === 'media' ? r.media.id : r.id) === Number(gone[2]));
+				if (i >= 0) requests.splice(i, 1);
+				return { status: 204 };
+			}
 			if (url.pathname === '/api/v1/request') return { body: { results: url.searchParams.get('skip') === '0' ? requests : [] } };
 			if (url.pathname.startsWith('/api/v1/movie/')) return { body: { title: 'Forum Romance', releaseDate: '2025-02-14' } };
 			return { status: 404 };
@@ -139,6 +160,11 @@ export function fakeWorld() {
 			if (url.pathname === '/api/v2/auth/login')
 				return new URLSearchParams(body).get('password') === QBIT_PASSWORD ? { body: 'Ok.', headers: { 'Set-Cookie': 'SID=abc; HttpOnly; path=/' } } : { body: 'Fails.' };
 			if (req.headers.cookie !== 'SID=abc') return { status: 403 };
+			if (url.pathname === '/api/v2/torrents/delete') {
+				const hashes = new URLSearchParams(body).get('hashes')!.split('|');
+				torrents.splice(0, torrents.length, ...torrents.filter((t) => !hashes.includes(t.hash)));
+				return {};
+			}
 			return { body: torrents };
 		},
 		jellyfin(req, url) {
@@ -181,7 +207,7 @@ export function fakeWorld() {
 		return urls;
 	}
 	const stop = () => servers.forEach((s) => (s.closeAllConnections(), s.close()));
-	return { start, stop, log, down, files, movies, profiles, filmQueue, tvQueue };
+	return { start, stop, log, down, files, movies, profiles, filmQueue, tvQueue, series, requests, torrents, episodes };
 }
 
 if (import.meta.filename === process.argv[1]) {

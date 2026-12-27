@@ -1,12 +1,12 @@
 // The buttons. Each one checks the live situation before doing anything.
 
 import { createHash } from 'node:crypto';
-import { AppError, arr, jellyfin, type Arr } from '#lib/server/apps.ts';
-import { addEvent } from '#lib/server/db.ts';
+import { AppError, NotSetUp, arr, jellyfin, qbittorrent, seerr, type Arr } from '#lib/server/apps.ts';
+import { addEvent, forgetTitle } from '#lib/server/db.ts';
 import { getSnapshot, noteAsked, refreshAfterChange } from '#lib/server/snapshot.ts';
 import { isLowered, lowerProfile, loweredName, normalName } from '#lib/quality.ts';
-import { planImport, searchCommands, type ImportPlan } from '#lib/tracker.ts';
-import type { ImportFile, Item, Title } from '#lib/types.ts';
+import { planImport, requestMatches, searchCommands, type ImportPlan } from '#lib/tracker.ts';
+import { APP_NAMES, type AppId, type ImportFile, type Item, type Removal, type Title } from '#lib/types.ts';
 
 async function find(titleKey: string, itemKey?: string): Promise<{ title: Title; items: Item[]; app: Arr }> {
 	const title = (await getSnapshot()).titles.find((t) => t.key === titleKey);
@@ -148,6 +148,94 @@ export async function importFiles(titleKey: string, itemKey: string, agreedTo: s
 	noteAsked(items.map((i) => i.key));
 	await refreshAfterChange().catch(() => {});
 	return "Moving it into your library now. If it's still not there in a few minutes, it'll come back under Needs attention.";
+}
+
+/** Everything the apps hold on a title right now. Only looks. If any app can't be checked, it stops here. */
+async function everythingAbout(titleKey: string) {
+	const { title, items, app } = await find(titleKey);
+	const id = title.arrId;
+	async function check<T>(name: AppId, work: () => Promise<T>, empty: T): Promise<T> {
+		try {
+			return await work();
+		} catch (e) {
+			if (e instanceof NotSetUp) return empty;
+			if (e instanceof AppError) throw new AppError(`Nothing was removed, as ${APP_NAMES[name]} couldn't be checked. ${e.message}.`);
+			throw e;
+		}
+	}
+	const [allRequests, queue, movies, series, episodes, past, torrents] = await Promise.all([
+		check('seerr', seerr.requests, []),
+		check(app, () => arr.queue(app), []),
+		check(app, async () => (id && app === 'radarr' ? arr.movies() : []), []),
+		check(app, async () => (id && app === 'sonarr' ? arr.series() : []), []),
+		check(app, async () => (id && app === 'sonarr' ? arr.episodes(id) : []), []),
+		check(app, async () => (id ? arr.pastDownloads(app, id) : []), []),
+		check('qbittorrent', qbittorrent.torrents, [])
+	]);
+	const live = app === 'radarr' ? movies.find((m) => m.id === id) : series.find((s) => s.id === id);
+	if (id && !live) throw new AppError('That has already gone. Refresh to see the latest.');
+
+	const tmdb = titleKey.match(/^(?:film|tv):(\d+)$/)?.[1];
+	const requests = allRequests.filter(
+		(r) => r.type === (title.type === 'film' ? 'movie' : 'tv') && ((live && requestMatches(r, live)) || (!!tmdb && r.media?.tmdbId === Number(tmdb)))
+	);
+	const isOurs = (q: (typeof queue)[number]) => !!id && (app === 'radarr' ? q.movieId : q.seriesId) === id;
+	const mine = queue.filter(isOurs);
+	if (mine.some((q) => /^importing$/i.test(q.trackedDownloadState ?? '')))
+		throw new AppError('Part of this is being moved into your library right now. Try again in a few minutes.');
+	// Some downloads hold several films. Leave those alone if another title is still waiting on them.
+	const shared = new Set(queue.filter((q) => !isOurs(q)).map((q) => q.downloadId));
+	// One download can have a line for every episode, so take one line from each.
+	const downloads = [...Map.groupBy(mine.filter((q) => !shared.has(q.downloadId)), (q) => q.downloadId ?? String(q.id)).values()];
+	const hashes = new Set(past.filter((d) => !shared.has(d)).map((d) => d.toLowerCase()));
+	return {
+		title, items, app, requests, downloads, episodes,
+		files: app === 'radarr' ? movies.filter((m) => m.id === id && m.hasFile).length : episodes.filter((e) => e.hasFile).length,
+		torrents: torrents.filter((t) => hashes.has(t.hash.toLowerCase()) || (!!t.infohash_v1 && hashes.has(t.infohash_v1.toLowerCase())))
+	};
+}
+
+export async function previewRemoval(titleKey: string): Promise<Removal> {
+	const { app, files, downloads, requests, episodes } = await everythingAbout(titleKey);
+	return { files, downloads: downloads.length, requests: requests.length, canKeep: app === 'sonarr' && files > 0 && episodes.some((e) => !e.hasFile) };
+}
+
+/**
+ * Takes a title out of every app. With `keep`, finished episodes stay and only the missing ones are given up on.
+ * `agreedFiles` is how many library files the person was told about, so nothing extra is ever deleted.
+ */
+export async function removeTitle(titleKey: string, keep: boolean, agreedFiles: number): Promise<string> {
+	const { title, items, app, requests, downloads, torrents, files, episodes } = await everythingAbout(titleKey);
+	if (files !== agreedFiles) throw new AppError('Your library has changed since you looked, so nothing was removed. Press Remove to check again.');
+	if (keep && (app !== 'sonarr' || !files)) throw new AppError("There's nothing finished to keep for this one.");
+
+	const have = new Set(episodes.filter((e) => e.hasFile).map((e) => e.id));
+	const now = Date.now();
+	try {
+		for (const lines of downloads) if (!keep || !lines.some((q) => have.has(q.episodeId!))) await arr.dropDownload(app, lines[0].id);
+		if (!keep && torrents.length) await qbittorrent.remove(torrents.map((t) => t.hash));
+		if (keep) {
+			// Episodes that aren't out yet are still wanted.
+			const missing = episodes.filter((e) => !e.hasFile && e.monitored && !!e.airDateUtc && Date.parse(e.airDateUtc) <= now).map((e) => e.id);
+			if (missing.length) await arr.stopLooking(missing);
+		}
+		for (const r of requests) await seerr.removeRequest(r.id);
+		if (!keep) for (const id of new Set(requests.map((r) => r.media?.id).filter((n): n is number => !!n))) await seerr.forget(id);
+		// Only touch the folder when there are finished files the person agreed to lose.
+		if (!keep && title.arrId) await arr.remove(app, title.arrId, files > 0);
+	} catch (e) {
+		if (!(e instanceof AppError)) throw e;
+		throw new AppError(`Only part of this was removed, as something stopped answering. Press Remove again in a minute. (${e.message})`);
+	} finally {
+		await refreshAfterChange().catch(() => {});
+	}
+	if (keep) {
+		addEvent(title.key, title.name, 'You stopped looking for the missing episodes');
+		return `Stopped looking for the rest of ${title.name}. The episodes you have are still there.`;
+	}
+	forgetTitle(title.key, items.map((i) => i.key));
+	if (files) await jellyfin.rescan().catch(() => {});
+	return `${title.name} has been removed.${files ? ' Jellyfin may take a few minutes to catch up.' : ''}`;
 }
 
 export async function rescan(): Promise<string> {

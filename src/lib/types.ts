@@ -48,6 +48,17 @@ export interface ImportFile {
 	worries: string[];
 }
 
+/** What removing a title would get rid of, shown before anything happens. */
+export interface Removal {
+	/** Films or episodes already in the library. */
+	files: number;
+	/** Unfinished downloads. */
+	downloads: number;
+	requests: number;
+	/** Whether the finished episodes can be kept, just giving up on the missing ones. */
+	canKeep: boolean;
+}
+
 export interface Item {
 	/** Unique and stable, e.g. "tv:1399:S1E2" or "film:603". */
 	key: string;

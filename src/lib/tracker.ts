@@ -210,7 +210,7 @@ function torrentFor(q: QueueRecord | undefined, torrents: Torrent[] | undefined)
 	return id ? torrents?.find((t) => t.hash.toLowerCase() === id || t.infohash_v1?.toLowerCase() === id) : undefined;
 }
 
-const requestMatches = (r: SeerrRequest, t: Series | Movie) => {
+export const requestMatches = (r: SeerrRequest, t: Series | Movie) => {
 	const tvdb = 'tvdbId' in t ? t.tvdbId : undefined;
 	return (!!t.tmdbId && r.media?.tmdbId === t.tmdbId) || (!!tvdb && r.media?.tvdbId === tvdb);
 };

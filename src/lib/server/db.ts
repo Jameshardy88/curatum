@@ -123,6 +123,13 @@ export function addEvent(titleKey: string, label: string, text: string): void {
 	db.prepare('INSERT INTO events (title_key, label, text, at) VALUES (?, ?, ?, ?)').run(titleKey, label, text, new Date().toISOString());
 }
 
+/** Clears a removed title's history, so it starts afresh if it's ever requested again. */
+export function forgetTitle(titleKey: string, itemKeys: string[]): void {
+	db.prepare('DELETE FROM events WHERE title_key = ?').run(titleKey);
+	const gone = db.prepare('DELETE FROM states WHERE item_key = ?');
+	for (const k of itemKeys) gone.run(k);
+}
+
 /** The latest few lines of a title's story, newest first. */
 export function getStory(titleKey: string, limit = 12): StoryLine[] {
 	return db.prepare('SELECT label, text, at FROM events WHERE title_key = ? ORDER BY id DESC LIMIT ?').all(titleKey, limit) as StoryLine[];

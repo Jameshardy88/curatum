@@ -88,6 +88,19 @@ export const arr = {
 	/** The files inside a finished download. Slow for big ones, as the app reads each file. */
 	filesIn: (id: Arr, downloadId: string) =>
 		json<ImportCandidate[]>(id, `/api/v3/manualimport?${new URLSearchParams({ downloadId, filterExistingFiles: 'true' })}`, { timeout: 60_000 }),
+	/** The IDs of every download this title has ever used, which match torrents in qBittorrent. */
+	async pastDownloads(id: Arr, titleId: number): Promise<string[]> {
+		const list = await json<{ downloadId?: string }[]>(id, id === 'radarr' ? `/api/v3/history/movie?movieId=${titleId}` : `/api/v3/history/series?seriesId=${titleId}`);
+		return [...new Set(list.map((h) => h.downloadId).filter((d): d is string => !!d))];
+	},
+	/** Deletes an unfinished download without looking for another. */
+	dropDownload: (id: Arr, queueId: number) =>
+		json<unknown>(id, `/api/v3/queue/${queueId}?removeFromClient=true&blocklist=false&skipRedownload=true`, { method: 'DELETE' }),
+	/** Takes a title out completely, and stops automatic lists adding it back. It can still be requested again. */
+	remove: (id: Arr, titleId: number, deleteFiles: boolean) =>
+		json<unknown>(id, id === 'radarr' ? `/api/v3/movie/${titleId}?deleteFiles=${deleteFiles}&addImportExclusion=true` : `/api/v3/series/${titleId}?deleteFiles=${deleteFiles}&addImportListExclusion=true`, { method: 'DELETE', timeout: 60_000 }),
+	stopLooking: (episodeIds: number[]) =>
+		json<unknown>('sonarr', '/api/v3/episode/monitor', { method: 'PUT', body: JSON.stringify({ episodeIds, monitored: false }) }),
 	/** Deletes the download, and stops that copy being picked again. The search is started separately. */
 	blockDownload: (id: Arr, queueId: number) =>
 		json<unknown>(id, `/api/v3/queue/${queueId}?removeFromClient=true&blocklist=true&skipRedownload=true`, { method: 'DELETE' })
@@ -103,6 +116,9 @@ export const seerr = {
 		}
 		return out;
 	},
+	removeRequest: (id: number) => json<unknown>('seerr', `/api/v1/request/${id}`, { method: 'DELETE' }),
+	/** Makes Seerr forget it, so it can be requested again one day. */
+	forget: (mediaId: number) => json<unknown>('seerr', `/api/v1/media/${mediaId}`, { method: 'DELETE' }),
 	async details(type: 'movie' | 'tv', tmdbId: number): Promise<SeerrDetails> {
 		const d = await json<{ title?: string; name?: string; releaseDate?: string; firstAirDate?: string; posterPath?: string; backdropPath?: string }>('seerr', `/api/v1/${type}/${tmdbId}`);
 		return {
@@ -153,27 +169,35 @@ async function qbitSignIn(login: string, c: AppConfig): Promise<string> {
 
 export const qbittorrent = {
 	async torrents(): Promise<Torrent[]> {
-		const c = configured('qbittorrent');
-		const login = JSON.stringify(c);
-		const get = async (sid: string) => {
-			const res = await send('qbittorrent', '/api/v2/torrents/info', { headers: { Cookie: sid, Referer: c.url } });
+		return qbit(async (res) => {
 			try {
 				return (await res.json()) as Torrent[];
 			} catch {
 				throw new AppError("That address answers, but it doesn't look like qBittorrent");
 			}
-		};
-		if (cookie?.login === login) {
-			try {
-				return await get(cookie.value);
-			} catch (e) {
-				if (!(e instanceof AppError && e.message.includes('refused'))) throw e;
-				cookie = undefined; // the sign-in ran out, so sign in again below
-			}
-		}
-		return get(await qbitSignIn(login, c));
-	}
+		}, '/api/v2/torrents/info');
+	},
+	/** Removes torrents along with their downloaded files. */
+	remove: (hashes: string[]) =>
+		qbit(async () => {}, '/api/v2/torrents/delete', { method: 'POST', body: new URLSearchParams({ hashes: hashes.join('|'), deleteFiles: 'true' }) })
 };
+
+/** Asks qBittorrent something, signing in first if needed. */
+async function qbit<T>(read: (res: Response) => Promise<T>, path: string, init: RequestInit = {}): Promise<T> {
+	const c = configured('qbittorrent');
+	const login = JSON.stringify(c);
+	const ask = async (sid: string) => read(await send('qbittorrent', path, { ...init, headers: { Cookie: sid, Referer: c.url } }));
+	if (cookie?.login === login) {
+		try {
+			return await ask(cookie.value);
+		} catch (e) {
+			if (!(e instanceof AppError && e.message.includes('refused'))) throw e;
+			cookie = undefined; // the sign-in ran out, so sign in again below
+		}
+	}
+	return ask(await qbitSignIn(login, c));
+}
+
 /** Forget a refused password, so saving Settings always tries again. */
 export function resetSignIns(): void {
 	cookie = undefined;

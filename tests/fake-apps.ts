@@ -14,8 +14,19 @@ type Reply = { status?: number; body?: unknown; headers?: Record<string, string>
 export function fakeWorld() {
 	const log: { app: string; method: string; path: string; body?: any }[] = [];
 	const down = new Set<string>();
+	const one = (id: number, name: string, resolution: number, allowed = false, modifier = 'none') => ({ quality: { id, name, resolution, modifier }, items: [], allowed });
+	/** Accepts 1080p only, like a typical setup. */
+	const profile = () => ({
+		id: 4, name: 'HD-1080p', upgradeAllowed: true, cutoff: 1003,
+		items: [
+			one(0, 'Unknown', 0), one(25, 'CAM', 0), one(28, 'DVDSCR', 480, false, 'screener'), one(1, 'SDTV', 480), one(2, 'DVD', 480),
+			{ id: 1000, name: 'WEB 480p', items: [one(12, 'WEBRip-480p', 480), one(8, 'WEBDL-480p', 480)], allowed: false },
+			one(4, 'HDTV-720p', 720), { id: 1003, name: 'WEB 1080p', items: [one(3, 'WEBDL-1080p', 1080, true)], allowed: true }, one(18, 'WEBDL-2160p', 2160)
+		]
+	});
+	const profiles: Record<string, any[]> = { sonarr: [profile()], radarr: [profile()] };
 	const film = (id: number, title: string, more = {}) => ({
-		id, title, year: 2024, tmdbId: 1000 + id, titleSlug: String(1000 + id), monitored: true, hasFile: false,
+		id, title, year: 2024, qualityProfileId: 4, tmdbId: 1000 + id, titleSlug: String(1000 + id), monitored: true, hasFile: false,
 		isAvailable: true, added: at(-20), digitalRelease: at(-60), images: [], ...more
 	});
 	const movies = [
@@ -34,8 +45,8 @@ export function fakeWorld() {
 		{ id: 73, movieId: 8, title: 'Gladiator.School.2024', status: 'completed', trackedDownloadStatus: 'warning', trackedDownloadState: 'importBlocked', downloadId: 'AAA8', size: 2.7e9, sizeleft: 0, statusMessages: [{ title: 'x', messages: ['Found matching movie via grab history, but release was matched to movie by ID. Manual Import required.'] }] }
 	];
 	const series = [
-		{ id: 1, title: 'House of Marius', year: 2023, tvdbId: 501, tmdbId: 601, titleSlug: 'house-of-marius', monitored: true, added: at(-200), previousAiring: at(-3), nextAiring: at(4), images: [], statistics: { episodeCount: 8, episodeFileCount: 4 } },
-		{ id: 2, title: 'Baths and Recreation', year: 2020, tvdbId: 502, tmdbId: 602, titleSlug: 'baths', monitored: true, added: at(-400), previousAiring: at(-300), images: [], statistics: { episodeCount: 2, episodeFileCount: 2 } }
+		{ id: 1, qualityProfileId: 4, title: 'House of Marius', year: 2023, tvdbId: 501, tmdbId: 601, titleSlug: 'house-of-marius', monitored: true, added: at(-200), previousAiring: at(-3), nextAiring: at(4), images: [], statistics: { episodeCount: 8, episodeFileCount: 4 } },
+		{ id: 2, qualityProfileId: 4, title: 'Baths and Recreation', year: 2020, tvdbId: 502, tmdbId: 602, titleSlug: 'baths', monitored: true, added: at(-400), previousAiring: at(-300), images: [], statistics: { episodeCount: 2, episodeFileCount: 2 } }
 	];
 	const ep = (id: number, s: number, e: number, more = {}) => ({ id, seasonNumber: s, episodeNumber: e, title: `Part ${e}`, airDateUtc: at(-30 + e), hasFile: false, monitored: true, ...more });
 	const episodes: Record<number, unknown[]> = {
@@ -80,7 +91,7 @@ export function fakeWorld() {
 		{ hash: 'bbb1', state: 'stalledDL', progress: 0.4, dlspeed: 0, num_seeds: 0 }
 	];
 
-	function arrReply(app: 'sonarr' | 'radarr' | 'prowlarr', req: IncomingMessage, url: URL): Reply {
+	function arrReply(app: 'sonarr' | 'radarr' | 'prowlarr', req: IncomingMessage, url: URL, body = ''): Reply {
 		if (req.headers['x-api-key'] !== KEY) return { status: 401 };
 		const queue = app === 'sonarr' ? tvQueue : filmQueue;
 		const path = url.pathname.replace(/^\/api\/v[13]/, '');
@@ -93,6 +104,17 @@ export function fakeWorld() {
 			queue.splice(0, queue.length, ...(keep as never[]));
 			return {};
 		}
+		if (path === '/qualityprofile') {
+			if (req.method === 'GET') return { body: profiles[app] };
+			const added = { ...JSON.parse(body), id: 10 + profiles[app].length };
+			profiles[app].push(added);
+			return { status: 201, body: added };
+		}
+		if (path.endsWith('/editor') && req.method === 'PUT') {
+			const { movieIds, seriesIds, qualityProfileId } = JSON.parse(body);
+			for (const x of app === 'radarr' ? movies : series) if ((movieIds ?? seriesIds).includes(x.id)) x.qualityProfileId = qualityProfileId;
+			return { status: 202, body: [] };
+		}
 		if (path === '/manualimport') return { body: files[url.searchParams.get('downloadId')!] ?? [] };
 		if (path === '/rootfolder') return { body: [{ path: '/Media', freeSpace: 2.4e12 }] };
 		if (path === '/command' && req.method === 'POST') return { status: 201, body: { id: 1 } };
@@ -103,8 +125,8 @@ export function fakeWorld() {
 	}
 
 	const apps: Record<string, (req: IncomingMessage, url: URL, body: string) => Reply> = {
-		sonarr: (req, url) => arrReply('sonarr', req, url),
-		radarr: (req, url) => arrReply('radarr', req, url),
+		sonarr: (req, url, body) => arrReply('sonarr', req, url, body),
+		radarr: (req, url, body) => arrReply('radarr', req, url, body),
 		prowlarr: (req, url) => arrReply('prowlarr', req, url),
 		seerr(req, url) {
 			if (req.headers['x-api-key'] !== KEY) return { status: 403 };
@@ -155,7 +177,7 @@ export function fakeWorld() {
 		return urls;
 	}
 	const stop = () => servers.forEach((s) => (s.closeAllConnections(), s.close()));
-	return { start, stop, log, down, files, movies, filmQueue, tvQueue };
+	return { start, stop, log, down, files, movies, profiles, filmQueue, tvQueue };
 }
 
 if (import.meta.filename === process.argv[1]) {

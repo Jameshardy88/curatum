@@ -9,7 +9,7 @@ process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'curatum-'));
 const world = fakeWorld();
 const db = await import('#lib/server/db.ts');
 const { refresh } = await import('#lib/server/snapshot.ts');
-const { importFiles, previewImport, searchAgain, tryAnother } = await import('#lib/server/actions.ts');
+const { importFiles, lowerQuality, normalQuality, previewImport, searchAgain, tryAnother } = await import('#lib/server/actions.ts');
 const { resetSignIns } = await import('#lib/server/apps.ts');
 
 beforeAll(async () => {
@@ -92,6 +92,21 @@ it('imports an episode as the right episode', async () => {
 	expect(files[0].episodes).toEqual(['S2E5 Part 5']);
 	await importFiles('tv:601', 'tv:601:S2E5', seen);
 	expect(world.log.findLast((l) => l.body?.name === 'ManualImport')!.body.files[0]).toMatchObject({ seriesId: 1, episodeIds: [25] });
+});
+
+it('accepts lower quality for one title only, and can go back', async () => {
+	const film = (id: number) => world.movies.find((m) => m.id === id)!;
+	await lowerQuality('film:1002');
+	expect(world.profiles.radarr).toHaveLength(2);
+	expect(film(2).qualityProfileId).toBe(world.profiles.radarr[1].id);
+	expect(film(3).qualityProfileId).toBe(4);
+	expect(world.log.findLast((l) => l.path === '/api/v3/command')!.body).toEqual({ name: 'MoviesSearch', movieIds: [2] });
+	await lowerQuality('film:1002'); // pressing twice doesn't pile up profiles
+	expect(world.profiles.radarr).toHaveLength(2);
+	await normalQuality('film:1002');
+	expect(film(2).qualityProfileId).toBe(4);
+	await lowerQuality('film:1002');
+	expect(world.profiles.radarr).toHaveLength(2);
 });
 
 it('carries on when apps are down', async () => {

@@ -11,14 +11,14 @@ export interface Season {
 	/** Empty when the whole season is ready, as there's nothing to say about each one. */
 	items: Item[];
 }
-export type TitleView = Omit<Title, 'items' | 'arrId'> & { tab: Tab; total: number; single?: Item; seasons: Season[]; sharing: Record<string, number> };
+export type TitleView = Omit<Title, 'items' | 'arrId'> & { tab: Tab; total: number; single?: Item; seasons: Season[]; sharing: Record<string, number>; canLower: boolean };
 
 export function tabOf(t: Title): Tab {
 	if (t.state.kind === 'attention') return 'attention';
 	return t.state.kind === 'ready' || t.state.code === 'filed-unchecked' ? 'ready' : 'moving';
 }
 
-export function viewTitle({ items, arrId: _arrId, ...t }: Title): TitleView {
+export function viewTitle({ items, arrId, ...t }: Title): TitleView {
 	const single = items.length === 1 && items[0].season === undefined ? items[0] : undefined;
 	const seasons = single
 		? []
@@ -29,7 +29,7 @@ export function viewTitle({ items, arrId: _arrId, ...t }: Title): TitleView {
 	// How many episodes are in each download, so nobody is surprised when a box set goes.
 	const sharing: Record<string, number> = {};
 	for (const i of items) if (i.downloadId) sharing[i.downloadId] = (sharing[i.downloadId] ?? 0) + 1;
-	return { ...t, tab: tabOf({ ...t, items }), total: items.length, single, seasons: seasons.reverse(), sharing };
+	return { ...t, tab: tabOf({ ...t, items }), total: items.length, single, seasons: seasons.reverse(), sharing, canLower: !!arrId && !t.lowered && items.some((i) => i.state.code === 'notfound') };
 }
 
 export function viewTitles(s: Snapshot): { titles: TitleView[]; counts: Record<Tab, number> } {

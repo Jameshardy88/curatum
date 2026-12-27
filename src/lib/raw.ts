@@ -18,6 +18,31 @@ export interface QueueRecord {
 	timeleft?: string;
 }
 
+export interface QualityItem {
+	/** Set for a group of similar qualities. */
+	id?: number;
+	name?: string;
+	allowed: boolean;
+	quality?: { id: number; name: string; resolution?: number; modifier?: string };
+	items?: QualityItem[];
+}
+
+/** The app's rules on which qualities to accept, worst first. Other settings are passed through untouched. */
+export interface QualityProfile {
+	id: number;
+	name: string;
+	items: QualityItem[];
+	[other: string]: unknown;
+}
+
+/** One that hasn't been saved yet, so it has no ID. */
+export interface NewQualityProfile {
+	name: string;
+	items: QualityItem[];
+	id?: undefined;
+	[other: string]: unknown;
+}
+
 interface Image {
 	coverType: string;
 	remoteUrl?: string;
@@ -31,6 +56,7 @@ export interface Series {
 	tmdbId?: number;
 	imdbId?: string;
 	titleSlug?: string;
+	qualityProfileId?: number;
 	monitored: boolean;
 	added?: string;
 	nextAiring?: string;
@@ -57,6 +83,7 @@ export interface Movie {
 	tmdbId?: number;
 	imdbId?: string;
 	titleSlug?: string;
+	qualityProfileId?: number;
 	monitored: boolean;
 	hasFile: boolean;
 	isAvailable?: boolean;
@@ -133,6 +160,8 @@ export interface Raw {
 	series?: Series[];
 	/** Episodes for the shows being tracked, by Sonarr series ID. */
 	episodes: Record<number, Episode[]>;
+	tvProfiles?: QualityProfile[];
+	filmProfiles?: QualityProfile[];
 	tvQueue: QueueRecord[];
 	movies?: Movie[];
 	filmQueue: QueueRecord[];

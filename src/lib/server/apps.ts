@@ -2,7 +2,7 @@
 
 import { getApp, type AppConfig } from '#lib/server/db.ts';
 import type { ArrCommand } from '#lib/tracker.ts';
-import type { Episode, ImportCandidate, JellyfinItem, Movie, QueueRecord, SeerrDetails, SeerrRequest, Series, Torrent } from '#lib/raw.ts';
+import type { Episode, ImportCandidate, JellyfinItem, Movie, NewQualityProfile, QualityProfile, QueueRecord, SeerrDetails, SeerrRequest, Series, Torrent } from '#lib/raw.ts';
 import { APP_NAMES, type AppId } from '#lib/types.ts';
 
 const TIMEOUT = 10_000;
@@ -66,6 +66,15 @@ export const arr = {
 	series: () => json<Series[]>('sonarr', '/api/v3/series'),
 	episodes: (seriesId: number) => json<Episode[]>('sonarr', `/api/v3/episode?seriesId=${seriesId}&includeEpisodeFile=true`),
 	movies: () => json<Movie[]>('radarr', '/api/v3/movie'),
+	profiles: (id: Arr) => json<QualityProfile[]>(id, '/api/v3/qualityprofile'),
+	addProfile: (id: Arr, profile: NewQualityProfile) =>
+		json<QualityProfile>(id, '/api/v3/qualityprofile', { method: 'POST', body: JSON.stringify(profile) }),
+	/** Changes the quality rules for one title and nothing else about it. */
+	setProfile: (id: Arr, titleId: number, qualityProfileId: number) =>
+		json<unknown>(id, `/api/v3/${id === 'radarr' ? 'movie' : 'series'}/editor`, {
+			method: 'PUT',
+			body: JSON.stringify({ [id === 'radarr' ? 'movieIds' : 'seriesIds']: [titleId], qualityProfileId })
+		}),
 	async freeBytes(id: Arr): Promise<number | undefined> {
 		const folders = await json<{ freeSpace?: number }[]>(id, '/api/v3/rootfolder');
 		const free = folders.map((f) => f.freeSpace).filter((n): n is number => typeof n === 'number');

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { AppError, arr, jellyfin, type Arr } from '#lib/server/apps.ts';
 import { addEvent } from '#lib/server/db.ts';
 import { getSnapshot, noteAsked, refreshAfterChange } from '#lib/server/snapshot.ts';
+import { isLowered, lowerProfile, loweredName, normalName } from '#lib/quality.ts';
 import { planImport, searchCommands, type ImportPlan } from '#lib/tracker.ts';
 import type { ImportFile, Item, Title } from '#lib/types.ts';
 
@@ -23,6 +24,52 @@ export async function searchAgain(titleKey: string, itemKey?: string): Promise<s
 	noteAsked(items.filter((i) => i.state.code === 'notfound').map((i) => i.key));
 	await refreshAfterChange().catch(() => {});
 	return 'Searching now. It can take a few minutes for anything to appear.';
+}
+
+/** Which quality rules a title is using right now. */
+async function profileNow(title: Title, app: Arr) {
+	const [profiles, list] = await Promise.all([arr.profiles(app), app === 'radarr' ? arr.movies() : arr.series()]);
+	const id = list.find((x) => x.id === title.arrId)?.qualityProfileId;
+	const current = profiles.find((p) => p.id === id);
+	if (!current) throw new AppError("Couldn't find the quality settings for this one.");
+	return { profiles, current };
+}
+
+/** Accepts a lower picture quality for this title only, then searches again. */
+export async function lowerQuality(titleKey: string): Promise<string> {
+	const { title, items, app } = await find(titleKey);
+	const { profiles, current } = await profileNow(title, app);
+	if (!isLowered(profiles, current.id)) {
+		const lower = lowerProfile(current);
+		if (!lower) throw new AppError("This already accepts lower quality, so that isn't what's stopping it. There may just be no copies about.");
+		const target = profiles.find((p) => p.name === loweredName(current)) ?? (await arr.addProfile(app, lower));
+		await arr.setProfile(app, title.arrId!, target.id);
+		addEvent(title.key, title.name, 'You said lower quality is fine');
+	}
+	const commands = searchCommands(title, items);
+	try {
+		for (const c of commands) await arr.command(app, c);
+		noteAsked(items.filter((i) => i.state.code === 'notfound').map((i) => i.key));
+	} catch {
+		throw new AppError('Lower quality is now allowed, but the search didn\'t start. Press "Search again" in a minute.');
+	} finally {
+		await refreshAfterChange().catch(() => {});
+	}
+	return 'Lower quality is fine for this one now. Searching again, which can take a few minutes.';
+}
+
+/** Goes back to the usual quality rules. Anything already downloaded stays. */
+export async function normalQuality(titleKey: string): Promise<string> {
+	const { title, app } = await find(titleKey);
+	const { profiles, current } = await profileNow(title, app);
+	if (isLowered(profiles, current.id)) {
+		const usual = profiles.find((p) => p.name === normalName(current));
+		if (!usual) throw new AppError(`The usual quality setting (${normalName(current)}) has gone. Choose one in ${app === 'radarr' ? 'Radarr' : 'Sonarr'}.`);
+		await arr.setProfile(app, title.arrId!, usual.id);
+		addEvent(title.key, title.name, 'You went back to normal quality');
+		await refreshAfterChange().catch(() => {});
+	}
+	return 'Back to normal quality. Anything already downloaded stays.';
 }
 
 /** Deletes one unfinished download, blocks that copy, and looks for a different one. */

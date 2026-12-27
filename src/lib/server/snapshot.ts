@@ -74,12 +74,12 @@ async function collect(): Promise<Snapshot> {
 	const [requests, tv, films, torrents, library, free] = await Promise.all([
 		attempt('seerr', seerr.requests),
 		attempt('sonarr', async () => {
-			const [series, queue] = await Promise.all([arr.series(), arr.queue('sonarr')]);
-			return { series, queue };
+			const [series, queue, profiles] = await Promise.all([arr.series(), arr.queue('sonarr'), arr.profiles('sonarr')]);
+			return { series, queue, profiles };
 		}),
 		attempt('radarr', async () => {
-			const [movies, queue] = await Promise.all([arr.movies(), arr.queue('radarr')]);
-			return { movies, queue };
+			const [movies, queue, profiles] = await Promise.all([arr.movies(), arr.queue('radarr'), arr.profiles('radarr')]);
+			return { movies, queue, profiles };
 		}),
 		attempt('qbittorrent', qbittorrent.torrents),
 		attempt('jellyfin', async () => {
@@ -94,8 +94,8 @@ async function collect(): Promise<Snapshot> {
 
 	const raw: Raw = {
 		requests, details: {}, episodes: {}, jellyfinEpisodes: {}, torrents,
-		series: tv?.series, tvQueue: tv?.queue ?? [],
-		movies: films?.movies, filmQueue: films?.queue ?? [],
+		series: tv?.series, tvQueue: tv?.queue ?? [], tvProfiles: tv?.profiles,
+		movies: films?.movies, filmQueue: films?.queue ?? [], filmProfiles: films?.profiles,
 		jellyfinFilms: library?.films, jellyfinShows: library?.shows
 	};
 

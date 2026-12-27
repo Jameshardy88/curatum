@@ -75,6 +75,8 @@ export interface Title {
 	arrId?: number;
 	/** The end of this title's address in Sonarr or Radarr. */
 	slug?: string;
+	/** Whether someone has said a lower picture quality is fine for this one. */
+	lowered?: boolean;
 	items: Item[];
 	state: State;
 	since?: string;

@@ -1,5 +1,5 @@
 import { fail } from '@sveltejs/kit';
-import { importFiles, previewImport, rescan, searchAgain, tryAnother } from '#lib/server/actions.ts';
+import { importFiles, lowerQuality, normalQuality, previewImport, rescan, searchAgain, tryAnother } from '#lib/server/actions.ts';
 import { AppError } from '#lib/server/apps.ts';
 import { hasPassword, isSignedIn, locked } from '#lib/server/auth.ts';
 import { getApp, getStories } from '#lib/server/db.ts';
@@ -40,5 +40,7 @@ export const actions: Actions = {
 	another: (event) => press(event, tryAnother),
 	look: (event) => press(event, previewImport),
 	import: (event) => press(event, (title, item, form) => importFiles(title, item, String(form.get('seen') ?? ''))),
+	lower: (event) => press(event, lowerQuality),
+	normal: (event) => press(event, normalQuality),
 	rescan: (event) => press(event, rescan)
 };

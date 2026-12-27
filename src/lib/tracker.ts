@@ -1,5 +1,6 @@
 // Works out where each title has got to and why. Pure functions: no network, no database.
 
+import { isLowered } from '#lib/quality.ts';
 import type { Episode, ImportCandidate, JellyfinItem, Movie, QueueRecord, Raw, SeerrRequest, Series, Torrent } from '#lib/raw.ts';
 import type { ImportFile, Item, Kind, State, Title } from '#lib/types.ts';
 
@@ -266,6 +267,7 @@ function filmTitle(m: Movie, requests: SeerrRequest[], raw: Raw, now: Date): Tit
 	if (!m.hasFile && !queue && requests.some((r) => r.status === 1)) state = PENDING;
 	return {
 		key, type: 'film', name: m.title, year: m.year, poster: posterOf(m.images), arrId: m.id, slug: m.titleSlug,
+		lowered: isLowered(raw.filmProfiles, m.qualityProfileId),
 		...requestInfo(requests, m.added),
 		items: [{ key, label: m.title, arrId: m.id, downloadId: queue?.downloadId, state }],
 		state, readyCount: 0
@@ -300,6 +302,7 @@ function showTitle(s: Series, requests: SeerrRequest[], raw: Raw, now: Date): Ti
 	items.sort((a, b) => a.season! - b.season! || a.episode! - b.episode!);
 	return {
 		key, type: 'tv', name: s.title, year: s.year, poster: posterOf(s.images), arrId: s.id, slug: s.titleSlug,
+		lowered: isLowered(raw.tvProfiles, s.qualityProfileId),
 		...requestInfo(requests, s.added), items,
 		// Replaced by summarise(), except when it's waiting for approval.
 		state: requests.some((r) => r.status === 1) ? PENDING : { code: 'none', kind: 'waiting', step: 1, text: 'No episodes announced yet' },
@@ -435,7 +438,10 @@ export function finishTitles(
 					let state = escalate(i.state, s, now);
 					if (state.code === 'notfound' && asked < SEARCH_TIME) state = { code: 'searching', kind: 'moving', step: 1, text: 'Looking for a copy now' };
 					else if (state.code === 'cantfile' && asked < IMPORT_TIME) state = { code: 'importing', kind: 'moving', step: 3, text: 'Moving it into the library' };
-					else if (state.code === 'notfound' && sitesTrouble) state = { ...state, detail: SITES_TROUBLE };
+					else if (state.code === 'notfound') {
+						if (t.lowered) state = { ...state, text: 'No copies found yet, even at lower quality' };
+						if (sitesTrouble) state = { ...state, detail: SITES_TROUBLE };
+					}
 					return { ...i, since: s, state };
 				})
 			})

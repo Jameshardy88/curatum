@@ -42,6 +42,8 @@ The household, on phones, tablets and desktops. Runs on the home NAS, reached ov
   a different one. Always asks "are you sure?" first.
 - **Import**: shows the file name and size, then moves it into the library when you confirm. Never
   replaces anything already there.
+- **Accept lower quality**: also takes DVD, ordinary TV and 720p for one film or show, then searches
+  again. Works by giving that title its own copy of its usual quality profile. Can be undone.
 - **Rescan Jellyfin**: tells Jellyfin to look for new files.
 
 ### Health strip

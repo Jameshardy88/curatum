@@ -14,6 +14,7 @@ Run `npm test` and `npm run check` before committing.
 ## Layout
 
 - `src/lib/tracker.ts` works out each title's state and the wording. Pure functions, no network or database.
+- `src/lib/quality.ts` accepting lower quality for one title. Pure functions.
 - `src/lib/raw.ts` the parts of each app's replies that are used. `src/lib/types.ts` shared shapes.
 - `src/lib/view.ts` trims the snapshot down for the screen, and makes links that work on phones.
 - `src/lib/server/apps.ts` talks to each app. `snapshot.ts` collects everything. `actions.ts` the buttons.

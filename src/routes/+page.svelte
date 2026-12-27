@@ -2,6 +2,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import Fix from '#lib/components/Fix.svelte';
+	import Quality from '#lib/components/Quality.svelte';
 	import Steps from '#lib/components/Steps.svelte';
 	import { APP_NAMES } from '#lib/types.ts';
 	import type { Tab } from '#lib/view.ts';
@@ -135,6 +136,8 @@
 		{:else if t.state.action !== 'another'}
 			<Fix state={t.state} title={t} signedIn={data.signedIn} links={data.links} />
 		{/if}
+
+		<Quality title={t} signedIn={data.signedIn} />
 
 		{#if t.seasons.length}
 			<details open={t.state.action === 'another' || undefined}>

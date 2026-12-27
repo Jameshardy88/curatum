@@ -115,7 +115,11 @@ export const seerr = {
 
 export const jellyfin = {
 	async items(types: string, parentId?: string): Promise<JellyfinItem[]> {
-		const q = new URLSearchParams({ Recursive: 'true', IncludeItemTypes: types, Fields: 'ProviderIds,Path', EnableImages: 'false' });
+		const q = new URLSearchParams({
+			Recursive: 'true', IncludeItemTypes: types, Fields: 'ProviderIds,Path', EnableImages: 'false',
+			// Otherwise films in a series are swapped for one "collection" and look like they're missing.
+			CollapseBoxSetItems: 'false'
+		});
 		if (parentId) q.set('ParentId', parentId);
 		return (await json<{ Items: JellyfinItem[] }>('jellyfin', `/Items?${q}`)).Items;
 	},

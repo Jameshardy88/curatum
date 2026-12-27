@@ -143,6 +143,9 @@ export function fakeWorld() {
 		jellyfin(req, url) {
 			if (req.headers.authorization !== `MediaBrowser Token="${KEY}"`) return { status: 401 };
 			if (url.pathname === '/Library/Refresh') return { status: 204 };
+			// Like the real one: films in a series are swapped for their collection unless told not to.
+			if (url.searchParams.get('IncludeItemTypes') === 'Movie' && url.searchParams.get('CollapseBoxSetItems') !== 'false')
+				return { body: { Items: [{ Id: 'c1', Name: 'The Legion Collection', ProviderIds: { Tmdb: '9' } }] } };
 			return { body: { Items: jellyfin[url.searchParams.get('ParentId') ?? url.searchParams.get('IncludeItemTypes')!] ?? [] } };
 		}
 	};

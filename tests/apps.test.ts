@@ -9,7 +9,7 @@ process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'curatum-'));
 const world = fakeWorld();
 const db = await import('#lib/server/db.ts');
 const { refresh } = await import('#lib/server/snapshot.ts');
-const { searchAgain, tryAnother } = await import('#lib/server/actions.ts');
+const { importFiles, previewImport, searchAgain, tryAnother } = await import('#lib/server/actions.ts');
 const { resetSignIns } = await import('#lib/server/apps.ts');
 
 beforeAll(async () => {
@@ -32,7 +32,7 @@ it('works out where everything is', async () => {
 	expect(s.freeBytes).toBe(2.4e12);
 	expect(await codes()).toEqual({
 		'The Lost Legion': 'ready', Aqueduct: 'notfound', 'Nine Hills': 'unreleased', 'Colosseum Nights': 'fake',
-		'The Senator': 'unmonitored', 'Via Appia': 'downloading', 'House of Marius': 'stalled', 'Baths and Recreation': 'ready', 'Forum Romance': 'approval'
+		'The Senator': 'unmonitored', 'Via Appia': 'downloading', 'Gladiator School': 'cantfile', 'House of Marius': 'stalled', 'Baths and Recreation': 'ready', 'Forum Romance': 'approval'
 	});
 	const show = s.titles.find((t) => t.name === 'House of Marius')!;
 	expect(Object.fromEntries(show.items.map((i) => [i.key.split(':')[2], i.state.code]))).toEqual({
@@ -64,6 +64,34 @@ it('never deletes a download that only needs filing, or one being moved into the
 	await expect(tryAnother('film:1004', 'film:1004')).rejects.toThrow('left alone');
 	world.filmQueue[0].trackedDownloadState = 'importPending';
 	expect(world.log.filter((l) => l.method === 'DELETE')).toHaveLength(1);
+});
+
+it('shows what is in a download, then imports exactly that', async () => {
+	const { files, seen } = await previewImport('film:1008', 'film:1008');
+	expect(files).toEqual([{ name: 'Gladiator.School.2024.1080p.mp4', size: 2.7e9, episodes: [], quality: 'WEBDL-1080p', worries: [] }]);
+	const imports = () => world.log.filter((l) => l.body?.name === 'ManualImport');
+
+	await expect(importFiles('film:1008', 'film:1008', 'something else')).rejects.toThrow('files have changed');
+	const film = world.movies.find((m) => m.id === 8)!;
+	film.hasFile = true;
+	await expect(importFiles('film:1008', 'film:1008', seen)).rejects.toThrow('already has this');
+	film.hasFile = false;
+	world.files.AAA8.push({ path: '/downloads/gs/codec.exe', size: 5 });
+	await expect(previewImport('film:1008', 'film:1008')).rejects.toThrow('harmful');
+	world.files.AAA8.pop();
+	expect(imports()).toHaveLength(0);
+
+	await importFiles('film:1008', 'film:1008', seen);
+	expect(imports()).toHaveLength(1);
+	expect(imports()[0]).toMatchObject({ app: 'radarr', body: { importMode: 'auto', files: [{ path: '/downloads/gs/Gladiator.School.2024.1080p.mp4', movieId: 8, downloadId: 'AAA8' }] } });
+	expect((await codes())['Gladiator School']).toBe('importing');
+});
+
+it('imports an episode as the right episode', async () => {
+	const { files, seen } = await previewImport('tv:601', 'tv:601:S2E5');
+	expect(files[0].episodes).toEqual(['S2E5 Part 5']);
+	await importFiles('tv:601', 'tv:601:S2E5', seen);
+	expect(world.log.findLast((l) => l.body?.name === 'ManualImport')!.body.files[0]).toMatchObject({ seriesId: 1, episodeIds: [25] });
 });
 
 it('carries on when apps are down', async () => {

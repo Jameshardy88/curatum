@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { QueueRecord, Raw, Torrent } from '#lib/raw.ts';
-import { buildTitles, escalate, finishTitles, hideKeys, itemState, niceTimeLeft, queueState, searchCommands, type Facts } from '#lib/tracker.ts';
+import { plainWarning, planImport, sitesInTrouble, buildTitles, escalate, finishTitles, hideKeys, itemState, niceTimeLeft, queueState, searchCommands, type Facts } from '#lib/tracker.ts';
 import { publicUrl } from '#lib/view.ts';
 
 const now = new Date('2026-03-10T12:00:00Z');
@@ -33,7 +33,7 @@ describe('downloads', () => {
 	it('never offers to delete something that only needs filing', () => {
 		const s = q({ status: 'completed', trackedDownloadState: 'importBlocked', trackedDownloadStatus: 'warning', ...says('Not enough disk space') });
 		expect(s).toMatchObject({ code: 'cantfile', step: 3, detail: 'Not enough disk space' });
-		expect(s.action).toBeUndefined();
+		expect(s.action).toBe('import');
 	});
 	it('leaves a normal finished download alone', () => expect(q({ status: 'completed', trackedDownloadState: 'importPending' }).kind).toBe('moving'));
 	it('passes on messages it does not recognise', () => expect(q({ status: 'warning', trackedDownloadStatus: 'warning', errorMessage: 'Something odd' }).text).toBe('Something odd'));
@@ -72,6 +72,35 @@ describe('shows', () => {
 		expect(searchCommands(t)).toEqual([{ name: 'SeasonSearch', seriesId: 1, seasonNumber: 1 }, { name: 'EpisodeSearch', episodeIds: [4] }]);
 	});
 	it('ignores specials', () => expect(build(world([ep(1, 1, 1, true), ep(2, 0, 1, false)])).items).toHaveLength(1));
+});
+
+describe('importing', () => {
+	const item = (id: number) => ({ key: `e${id}`, label: `S1E${id}`, season: 1, episode: id, arrId: id, state: itemState(facts(), now) });
+	const show = { type: 'tv', arrId: 1 } as const;
+	const file = (name: string, ...eps: number[]) => ({ path: `/d/${name}`, size: 100, series: { id: 1 }, episodes: eps.map((id) => ({ id, seasonNumber: 1, episodeNumber: id })) });
+	it('leaves out episodes that are not wanted, such as ones already in the library', () =>
+		expect(planImport([file('a.mkv', 1), file('b.mkv', 2)], show, [item(2)]).files.map((f) => f.episodeIds)).toEqual([[2]]));
+	it('leaves out a double episode if half of it is already there', () => expect(planImport([file('a.mkv', 1, 2)], show, [item(2)]).problem).toBeTruthy());
+	it('does not guess between several files', () => expect(planImport([file('a.mkv'), file('b.mkv')], show, [item(1), item(2)]).problem).toBeTruthy());
+	it('stops if Radarr thinks it is another film', () =>
+		expect(planImport([{ path: '/d/a.mkv', size: 1, movie: { id: 7, title: 'Other' } }], { type: 'film', arrId: 1 }, [item(1)]).problem).toContain('Other'));
+	it('explains the usual reason plainly', () =>
+		expect(q({ status: 'completed', trackedDownloadState: 'importBlocked', ...says('Found matching movie via grab history, but release was matched to movie by ID. Manual Import required.') }).detail).toBe("Radarr isn't certain this file is the right film, so it wants you to check."));
+});
+
+describe('app warnings', () => {
+	it('only blames the torrent sites when all of them are down', () => {
+		expect(sitesInTrouble(['Indexers unavailable due to failures for more than 6 hours: Internet Archive'])).toBe(false);
+		expect(sitesInTrouble(['All indexers are unavailable due to failures'])).toBe(true);
+	});
+	it('says the same thing whichever app it came from', () => {
+		const text = 'Not working at the moment: Internet Archive. Any other torrent sites you have are still being searched.';
+		expect(plainWarning('Indexers unavailable due to failures for more than 6 hours: Internet Archive')).toBe(text);
+		expect(plainWarning('Indexers unavailable due to failures for more than 6 hours: Internet Archive (Prowlarr)')).toBe(text);
+	});
+	it('explains removed shows', () =>
+		expect(plainWarning('Series Show A (tvdbid 1), Show B (2026) (tvdbid 2) were removed from TheTVDB')).toContain('No longer listed on TheTVDB, where the details come from: Show A, Show B (2026).'));
+	it('passes on anything else', () => expect(plainWarning('Missing root folder: /tv')).toBe('Missing root folder: /tv'));
 });
 
 describe('addresses for phones', () => {

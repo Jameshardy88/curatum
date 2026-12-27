@@ -16,7 +16,7 @@ export const STEPS = ['Requested', 'Found', 'Downloaded', 'Imported', 'In Jellyf
 
 /** attention: needs a person. moving: happening now. waiting: nothing to do yet. unknown: can't check. */
 export type Kind = 'attention' | 'moving' | 'waiting' | 'unknown' | 'ready';
-export type ActionId = 'search' | 'another' | 'rescan';
+export type ActionId = 'search' | 'another' | 'rescan' | 'import';
 
 export interface State {
 	/** Short name for the situation, used to spot changes. */
@@ -33,6 +33,19 @@ export interface State {
 	action?: ActionId;
 	/** App to open for a fix that can't be done here. */
 	open?: AppId;
+	/** Open the app's list of downloads rather than the title's own page. */
+	openQueue?: boolean;
+}
+
+/** A downloaded file that's about to be moved into the library, shown before anything happens. */
+export interface ImportFile {
+	name: string;
+	size: number;
+	/** Which episodes it will be filed as. Empty for films. */
+	episodes: string[];
+	quality?: string;
+	/** The app's own reservations about it. */
+	worries: string[];
 }
 
 export interface Item {

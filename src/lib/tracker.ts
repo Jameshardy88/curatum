@@ -1,7 +1,7 @@
 // Works out where each title has got to and why. Pure functions: no network, no database.
 
-import type { Episode, JellyfinItem, Movie, QueueRecord, Raw, SeerrRequest, Series, Torrent } from '#lib/raw.ts';
-import type { Item, Kind, State, Title } from '#lib/types.ts';
+import type { Episode, ImportCandidate, JellyfinItem, Movie, QueueRecord, Raw, SeerrRequest, Series, Torrent } from '#lib/raw.ts';
+import type { ImportFile, Item, Kind, State, Title } from '#lib/types.ts';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -57,6 +57,15 @@ export function queueMessages(q: QueueRecord): string[] {
 	return [...new Set(all.map((m) => hideKeys(m.trim())).filter(Boolean))];
 }
 
+/** The commonest filing problems, in plain English. Anything else is passed on word for word. */
+function whyNotFiled(messages: string[], arr: 'sonarr' | 'radarr'): string | undefined {
+	const app = arr === 'sonarr' ? 'Sonarr' : 'Radarr';
+	const all = messages.join('. ');
+	if (/matched to (movie|series) by id/i.test(all))
+		return `${app} isn't certain this file is the right ${arr === 'sonarr' ? 'show' : 'film'}, so it wants you to check.`;
+	return all || undefined;
+}
+
 const FAKE = /executable file|potentially dangerous file|\.(exe|scr|lnk|msi|bat)\b/i;
 
 export function queueState(q: QueueRecord, torrent: Torrent | undefined, arr: 'sonarr' | 'radarr'): State {
@@ -70,6 +79,10 @@ export function queueState(q: QueueRecord, torrent: Torrent | undefined, arr: 's
 		code, kind: 'attention', step, text, detail, ...more
 	});
 
+	const cantFile = stuck('cantfile', 3, "Downloaded, but couldn't be moved into the library", {
+		detail: whyNotFiled(messages, arr), action: 'import', open: arr, openQueue: true
+	});
+
 	if (FAKE.test(all)) return stuck('fake', 2, "Fake file. Don't open it", { action: 'another' });
 	if (tracked.startsWith('failed') || tracked.startsWith('downloadfailed') || status === 'failed')
 		return stuck('failed', 2, 'This download failed', { action: 'another' });
@@ -78,12 +91,12 @@ export function queueState(q: QueueRecord, torrent: Torrent | undefined, arr: 's
 		return { code: 'importing', kind: 'moving', step: 3, text: 'Moving it into the library' };
 	if (tracked === 'importblocked' || (tracked === 'importpending' && (flagged || messages.length))) {
 		if (/no files found are eligible/i.test(all))
-			return stuck('novideo', 2, 'Downloaded, but no usable video was found in it', { action: 'another', open: arr });
-		return stuck('cantfile', 3, "Downloaded, but couldn't be moved into the library", { open: arr });
+			return stuck('novideo', 2, 'Downloaded, but no usable video was found in it', { action: 'another', open: arr, openQueue: true });
+		return cantFile;
 	}
 	if (tracked === 'importpending' || status === 'completed')
 		return flagged
-			? stuck('cantfile', 3, "Downloaded, but couldn't be moved into the library", { open: arr })
+			? cantFile
 			: { code: 'importing', kind: 'moving', step: 3, text: 'Downloaded, waiting to be moved into the library' };
 
 	const moving = (torrent?.dlspeed ?? 0) > 0;
@@ -381,18 +394,36 @@ export function summarise(t: Title): Title {
 		...t, readyCount, since: worst.since,
 		state: worst.state.code === 'unreleased'
 			? worst.state
-			: { ...rest, progress: same.length === 1 ? worst.state.progress : undefined, detail: same.length === 1 ? rest.detail : undefined, text: `${who}: ${line}` }
+			: { ...rest, progress: same.length === 1 ? worst.state.progress : undefined, detail: same.every((i) => i.state.detail === rest.detail) ? rest.detail : undefined, text: `${who}: ${line}` }
 	};
 }
 
 /** A search takes a few minutes, so don't call it a problem again straight after someone asks for one. */
 const SEARCH_TIME = 10 * 60_000;
+const IMPORT_TIME = 3 * 60_000;
+const SITES_TROUBLE = "None of your torrent sites are working right now, which is probably why.";
+
+/** True only when every site is down. One being down is normal, and doesn't explain much. */
+export const sitesInTrouble = (warnings: string[]) => warnings.some((w) => /all (\S+ )*indexers are unavailable|no indexers/i.test(w));
+
+/** Puts the commonest app warnings into plain English. Anything else is passed on word for word. */
+export function plainWarning(w: string): string {
+	const sites = w.match(/^indexers unavailable due to failures.*?: (.+)$/i)?.[1].replaceAll(' (Prowlarr)', '');
+	if (sites) return `Not working at the moment: ${sites}. Any other torrent sites you have are still being searched.`;
+	if (/^all (\S+ )*indexers are unavailable/i.test(w)) return 'None of your torrent sites are working at the moment, so nothing new can be found.';
+	const gone = w.match(/^(?:series|movies?) (.+?) (?:was|were) removed from (\w+)/i);
+	if (gone) return `No longer listed on ${gone[2]}, where the details come from: ${gone[1].replace(/ \((?:tvdb|tmdb)id \d+\)/g, '')}. It may have moved to a different listing. New episodes or details won't be picked up until that's sorted.`;
+	return w;
+}
 
 export function finishTitles(
 	titles: Title[],
 	since: (itemKey: string) => string | undefined,
 	now: Date,
-	searchedAt: (itemKey: string) => string | undefined = () => undefined
+	/** When someone last pressed a button for an item. */
+	askedAt: (itemKey: string) => string | undefined = () => undefined,
+	/** Whether the torrent sites are having trouble, which can be why nothing is found. */
+	sitesTrouble = false
 ): Title[] {
 	return titles
 		.map((t) =>
@@ -400,13 +431,71 @@ export function finishTitles(
 				...t,
 				items: t.items.map((i) => {
 					const s = since(i.key);
-					const searching = i.state.code === 'notfound' && age(searchedAt(i.key), now) < SEARCH_TIME;
-					const state: State = searching ? { code: 'searching', kind: 'moving', step: 1, text: 'Looking for a copy now' } : escalate(i.state, s, now);
+					const asked = age(askedAt(i.key), now);
+					let state = escalate(i.state, s, now);
+					if (state.code === 'notfound' && asked < SEARCH_TIME) state = { code: 'searching', kind: 'moving', step: 1, text: 'Looking for a copy now' };
+					else if (state.code === 'cantfile' && asked < IMPORT_TIME) state = { code: 'importing', kind: 'moving', step: 3, text: 'Moving it into the library' };
+					else if (state.code === 'notfound' && sitesTrouble) state = { ...state, detail: SITES_TROUBLE };
 					return { ...i, since: s, state };
 				})
 			})
 		)
 		.sort((a, b) => (b.addedAt ?? '').localeCompare(a.addedAt ?? ''));
+}
+
+// ---------- Moving a finished download into the library ----------
+
+const VIDEO = /\.(mkv|mp4|m4v|avi|mov|wmv|ts|m2ts|webm|mpe?g)$/i;
+const DANGEROUS = /\.(exe|scr|lnk|msi|bat|cmd|com|vbs|js|ps1|iso)$/i;
+
+export interface ImportPlan {
+	/** Set if it isn't safe or possible to do this here. */
+	problem?: string;
+	files: { candidate: ImportCandidate; episodeIds: number[]; view: ImportFile }[];
+}
+
+/**
+ * Decides which files in a download to move into the library, and as what.
+ * Skips anything the library already has, so nothing there is ever replaced.
+ */
+export function planImport(found: ImportCandidate[], title: Pick<Title, 'type' | 'arrId'>, wanted: Item[]): ImportPlan {
+	const app = title.type === 'film' ? 'Radarr' : 'Sonarr';
+	const no = (problem: string): ImportPlan => ({ problem, files: [] });
+	if (found.some((c) => DANGEROUS.test(c.path))) return no("This download has a file in it that could be harmful, so it's been left alone. Don't open it.");
+	const videos = found.filter((c) => VIDEO.test(c.path)).sort((a, b) => b.size - a.size);
+	if (!videos.length) return no(`${app} can't find a video in this download.`);
+
+	const plan: ImportPlan = { files: [] };
+	const done = new Set<number>();
+	const add = (candidate: ImportCandidate, items: Item[]) =>
+		plan.files.push({
+			candidate,
+			episodeIds: title.type === 'film' ? [] : items.map((i) => i.arrId!),
+			view: {
+				name: candidate.path.split(/[/\\]/).pop()!,
+				size: candidate.size,
+				episodes: title.type === 'film' ? [] : items.map((i) => i.label),
+				quality: candidate.quality?.quality?.name,
+				worries: [...new Set((candidate.rejections ?? []).map((r) => hideKeys(r.reason)))]
+			}
+		});
+
+	if (title.type === 'film') {
+		const best = videos[0]; // the rest are samples and extras
+		if (best.movie && best.movie.id !== title.arrId) return no(`Radarr thinks this is a different film${best.movie.title ? ` (${best.movie.title})` : ''}. Sort this one out in Radarr.`);
+		add(best, wanted);
+		return plan;
+	}
+	for (const v of videos) {
+		if (v.series && v.series.id !== title.arrId) continue;
+		let items = wanted.filter((i) => v.episodes?.some((e) => e.id === i.arrId));
+		// If Sonarr can't tell, but there's only one file and one episode, it must be that.
+		if (!v.episodes?.length && videos.length === 1 && wanted.length === 1) items = wanted;
+		if (!items.length || (v.episodes ?? []).some((e) => !items.some((i) => i.arrId === e.id)) || items.some((i) => done.has(i.arrId!))) continue;
+		items.forEach((i) => done.add(i.arrId!));
+		add(v, items);
+	}
+	return plan.files.length ? plan : no("Sonarr can't tell which episodes these files are. Sort this one out in Sonarr.");
 }
 
 // ---------- Searching ----------

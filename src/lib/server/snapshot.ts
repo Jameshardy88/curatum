@@ -4,7 +4,7 @@
 import { AppError, NotSetUp, arr, jellyfin, qbittorrent, seerr } from '#lib/server/apps.ts';
 import { recordStates } from '#lib/server/db.ts';
 import type { Episode, JellyfinItem, Raw, SeerrDetails, Series } from '#lib/raw.ts';
-import { buildTitles, episodeInJellyfin, finishTitles, hideKeys, jellyfinMatches, seriesInScope } from '#lib/tracker.ts';
+import { buildTitles, episodeInJellyfin, finishTitles, hideKeys, jellyfinMatches, plainWarning, seriesInScope, sitesInTrouble } from '#lib/tracker.ts';
 import type { AppHealth, AppId, Snapshot } from '#lib/types.ts';
 
 const FRESH = 25_000;
@@ -15,9 +15,9 @@ const details = new Map<string, SeerrDetails>();
 const episodeCache = new Map<number, { stamp: string; at: number; list: Episode[] }>();
 const jellyfinCache = new Map<number, { stamp: string; at: number; list: JellyfinItem[] }>();
 
-// When someone last asked for a search, by item.
-const searched = new Map<string, string>();
-export const noteSearch = (itemKeys: string[]) => itemKeys.forEach((k) => searched.set(k, new Date().toISOString()));
+// When someone last pressed Search again or Import, by item.
+const asked = new Map<string, string>();
+export const noteAsked = (itemKeys: string[]) => itemKeys.forEach((k) => asked.set(k, new Date().toISOString()));
 
 async function eachOf<T>(list: T[], work: (t: T) => Promise<void>, atOnce = 6): Promise<void> {
 	const todo = [...list];
@@ -129,8 +129,8 @@ async function collect(): Promise<Snapshot> {
 	const freeKnown = free.filter((n): n is number => n !== undefined);
 	return {
 		at: now.toISOString(),
-		titles: finishTitles(titles, (k) => since.get(k), now, (k) => searched.get(k)),
-		health: Object.values(health),
+		titles: finishTitles(titles, (k) => since.get(k), now, (k) => asked.get(k), sitesInTrouble(Object.values(health).flatMap((h) => h.warnings))),
+		health: Object.values(health).map((h) => ({ ...h, warnings: h.warnings.map(plainWarning) })),
 		freeBytes: freeKnown.length ? Math.min(...freeKnown) : undefined
 	};
 }

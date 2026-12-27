@@ -59,9 +59,10 @@ export function publicUrl(appUrl: string, pageHost: string): string | undefined 
 	}
 }
 
-export function linkFor(open: AppId, base: string | undefined, t: Pick<Title, 'slug' | 'type'>): string | undefined {
+export function linkFor(open: AppId, base: string | undefined, t: Pick<Title, 'slug' | 'type'>, queue = false): string | undefined {
 	if (!base) return undefined;
 	if (open === 'seerr') return `${base}/requests`;
+	if (queue && (open === 'sonarr' || open === 'radarr')) return `${base}/activity/queue`;
 	if (open === 'sonarr' && t.slug) return `${base}/series/${encodeURIComponent(t.slug)}`;
 	if (open === 'radarr' && t.slug) return `${base}/movie/${encodeURIComponent(t.slug)}`;
 	return base;

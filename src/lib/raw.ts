@@ -68,6 +68,24 @@ export interface Movie {
 	movieFile?: { relativePath?: string; dateAdded?: string };
 }
 
+/** A file Sonarr or Radarr has found inside a finished download. */
+export interface ImportCandidate {
+	path: string;
+	relativePath?: string;
+	name?: string;
+	folderName?: string;
+	size: number;
+	movie?: { id: number; title?: string };
+	series?: { id: number; title?: string };
+	episodes?: { id: number; seasonNumber: number; episodeNumber: number; hasFile?: boolean }[];
+	quality?: { quality?: { name?: string } };
+	languages?: unknown[];
+	releaseGroup?: string;
+	indexerFlags?: number;
+	releaseType?: string;
+	rejections?: { reason: string }[];
+}
+
 export interface SeerrRequest {
 	id: number;
 	/** 1 pending, 2 approved, 3 declined, 4 failed, 5 completed */

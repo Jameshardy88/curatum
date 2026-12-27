@@ -25,11 +25,13 @@ export function fakeWorld() {
 		film(4, 'Colosseum Nights'),
 		film(5, 'The Senator', { monitored: false }),
 		film(6, 'Old Favourite', { hasFile: true, added: at(-900), movieFile: { relativePath: 'Old Favourite.mkv', dateAdded: at(-900) } }),
-		film(7, 'Via Appia')
+		film(7, 'Via Appia'),
+		film(8, 'Gladiator School')
 	];
 	const filmQueue = [
 		{ id: 71, movieId: 4, title: 'Colosseum.Nights.2024', status: 'completed', trackedDownloadStatus: 'warning', trackedDownloadState: 'importPending', downloadId: 'AAA4', size: 100, sizeleft: 0, statusMessages: [{ title: 'Colosseum.Nights.2024.www.site.com', messages: ["Caution: Found executable file with extension: '.exe'"] }] },
-		{ id: 72, movieId: 7, title: 'Via.Appia.2024', status: 'downloading', trackedDownloadStatus: 'ok', trackedDownloadState: 'downloading', downloadId: 'AAA7', size: 4e9, sizeleft: 2.32e9, timeleft: '00:14:10', statusMessages: [] }
+		{ id: 72, movieId: 7, title: 'Via.Appia.2024', status: 'downloading', trackedDownloadStatus: 'ok', trackedDownloadState: 'downloading', downloadId: 'AAA7', size: 4e9, sizeleft: 2.32e9, timeleft: '00:14:10', statusMessages: [] },
+		{ id: 73, movieId: 8, title: 'Gladiator.School.2024', status: 'completed', trackedDownloadStatus: 'warning', trackedDownloadState: 'importBlocked', downloadId: 'AAA8', size: 2.7e9, sizeleft: 0, statusMessages: [{ title: 'x', messages: ['Found matching movie via grab history, but release was matched to movie by ID. Manual Import required.'] }] }
 	];
 	const series = [
 		{ id: 1, title: 'House of Marius', year: 2023, tvdbId: 501, tmdbId: 601, titleSlug: 'house-of-marius', monitored: true, added: at(-200), previousAiring: at(-3), nextAiring: at(4), images: [], statistics: { episodeCount: 8, episodeFileCount: 4 } },
@@ -49,6 +51,15 @@ export function fakeWorld() {
 		stalled(81, 23), stalled(82, 24),
 		{ id: 83, seriesId: 1, episodeId: 25, seasonNumber: 2, title: 'House.of.Marius.S02E05', status: 'completed', trackedDownloadStatus: 'warning', trackedDownloadState: 'importBlocked', downloadId: 'BBB2', size: 100, sizeleft: 0, statusMessages: [{ title: 'x', messages: ['Not a valid path: /downloads?apikey=SECRET123'] }] }
 	];
+	const quality = { quality: { id: 3, name: 'WEBDL-1080p' }, revision: { version: 1, real: 0 } };
+	/** What's inside each finished download. */
+	const files: Record<string, any[]> = {
+		AAA8: [
+			{ path: '/downloads/gs/sample.mkv', size: 2e7, quality, rejections: [{ reason: 'Sample' }] },
+			{ path: '/downloads/gs/Gladiator.School.2024.1080p.mp4', folderName: 'gs', size: 2.7e9, quality, languages: [{ id: 1, name: 'English' }], rejections: [] }
+		],
+		BBB2: [{ path: '/downloads/House.of.Marius.S02E05.mkv', size: 9e8, series: { id: 1 }, episodes: [{ id: 25, seasonNumber: 2, episodeNumber: 5 }], quality, rejections: [] }]
+	};
 	const request = (id: number, type: string, tmdbId: number, status: number, mediaStatus: number, who = 'Alex') => ({ id, type, status, createdAt: at(-id), media: { tmdbId, status: mediaStatus }, seasons: type === 'tv' ? [{ seasonNumber: 1 }] : [], requestedBy: { displayName: who } });
 	const requests = [
 		request(1, 'movie', 1001, 5, 5), request(2, 'movie', 1002, 2, 3, 'Sam'), request(3, 'movie', 1005, 2, 3),
@@ -82,6 +93,7 @@ export function fakeWorld() {
 			queue.splice(0, queue.length, ...(keep as never[]));
 			return {};
 		}
+		if (path === '/manualimport') return { body: files[url.searchParams.get('downloadId')!] ?? [] };
 		if (path === '/rootfolder') return { body: [{ path: '/Media', freeSpace: 2.4e12 }] };
 		if (path === '/command' && req.method === 'POST') return { status: 201, body: { id: 1 } };
 		if (app === 'radarr' && path === '/movie') return { body: movies };
@@ -143,7 +155,7 @@ export function fakeWorld() {
 		return urls;
 	}
 	const stop = () => servers.forEach((s) => (s.closeAllConnections(), s.close()));
-	return { start, stop, log, down, filmQueue, tvQueue };
+	return { start, stop, log, down, files, movies, filmQueue, tvQueue };
 }
 
 if (import.meta.filename === process.argv[1]) {

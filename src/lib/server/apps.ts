@@ -2,7 +2,7 @@
 
 import { getApp, type AppConfig } from '#lib/server/db.ts';
 import type { ArrCommand } from '#lib/tracker.ts';
-import type { Episode, JellyfinItem, Movie, QueueRecord, SeerrDetails, SeerrRequest, Series, Torrent } from '#lib/raw.ts';
+import type { Episode, ImportCandidate, JellyfinItem, Movie, QueueRecord, SeerrDetails, SeerrRequest, Series, Torrent } from '#lib/raw.ts';
 import { APP_NAMES, type AppId } from '#lib/types.ts';
 
 const TIMEOUT = 10_000;
@@ -33,7 +33,7 @@ async function send(id: AppId, path: string, init: RequestInit & { timeout?: num
 	return res;
 }
 
-async function json<T>(id: AppId, path: string, init?: RequestInit): Promise<T> {
+async function json<T>(id: AppId, path: string, init?: RequestInit & { timeout?: number }): Promise<T> {
 	const c = configured(id);
 	const headers: Record<string, string> =
 		id === 'jellyfin' ? { Authorization: `MediaBrowser Token="${c.secret}"` } : { 'X-Api-Key': c.secret };
@@ -76,6 +76,9 @@ export const arr = {
 		return list.filter((h) => ['warning', 'error'].includes(h.type.toLowerCase()) && h.source !== 'UpdateCheck').map((h) => h.message);
 	},
 	command: (id: Arr, command: ArrCommand) => json<unknown>(id, '/api/v3/command', { method: 'POST', body: JSON.stringify(command) }),
+	/** The files inside a finished download. Slow for big ones, as the app reads each file. */
+	filesIn: (id: Arr, downloadId: string) =>
+		json<ImportCandidate[]>(id, `/api/v3/manualimport?${new URLSearchParams({ downloadId, filterExistingFiles: 'true' })}`, { timeout: 60_000 }),
 	/** Deletes the download, and stops that copy being picked again. The search is started separately. */
 	blockDownload: (id: Arr, queueId: number) =>
 		json<unknown>(id, `/api/v3/queue/${queueId}?removeFromClient=true&blocklist=true&skipRedownload=true`, { method: 'DELETE' })

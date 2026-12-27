@@ -1,5 +1,5 @@
 import { fail } from '@sveltejs/kit';
-import { rescan, searchAgain, tryAnother } from '#lib/server/actions.ts';
+import { importFiles, previewImport, rescan, searchAgain, tryAnother } from '#lib/server/actions.ts';
 import { AppError } from '#lib/server/apps.ts';
 import { hasPassword, isSignedIn, locked } from '#lib/server/auth.ts';
 import { getApp, getStories } from '#lib/server/db.ts';
@@ -23,11 +23,12 @@ export const load: PageServerLoad = async ({ url }) => {
 	};
 };
 
-async function press({ cookies, request }: RequestEvent, work: (title: string, item: string) => Promise<string>) {
+async function press({ cookies, request }: RequestEvent, work: (title: string, item: string, form: FormData) => Promise<string | Awaited<ReturnType<typeof previewImport>>>) {
 	if (!isSignedIn(cookies)) return locked();
 	const form = await request.formData();
 	try {
-		return { message: await work(String(form.get('title') ?? ''), String(form.get('item') ?? '')) };
+		const result = await work(String(form.get('title') ?? ''), String(form.get('item') ?? ''), form);
+		return typeof result === 'string' ? { message: result } : { preview: result };
 	} catch (e) {
 		if (!(e instanceof AppError)) throw e;
 		return fail(400, { message: e.message });
@@ -37,5 +38,7 @@ async function press({ cookies, request }: RequestEvent, work: (title: string, i
 export const actions: Actions = {
 	search: (event) => press(event, (title, item) => searchAgain(title, item || undefined)),
 	another: (event) => press(event, tryAnother),
+	look: (event) => press(event, previewImport),
+	import: (event) => press(event, (title, item, form) => importFiles(title, item, String(form.get('seen') ?? ''))),
 	rescan: (event) => press(event, rescan)
 };

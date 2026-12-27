@@ -13,7 +13,7 @@ filing. If this app breaks or is switched off, everything else carries on as nor
 
 The household, on phones, tablets and desktops. Runs on the home NAS, reached over Tailscale.
 
-## Version 1: see it and nudge it (built, not yet tried on the NAS)
+## Version 1: see it and nudge it (built)
 
 ### Tracking screen
 - One card per film or TV request. A series opens up to show each episode.
@@ -32,7 +32,7 @@ The household, on phones, tablets and desktops. Runs on the home NAS, reached ov
 | Nothing suitable found | No good copies found yet | Search again |
 | Download stalled | Nobody is sharing this copy right now | Try another copy |
 | Contains an .exe | Fake file. Don't open it | Try another copy |
-| Downloaded, can't be filed | Downloaded, but couldn't be moved into the library | Open Sonarr or Radarr |
+| Downloaded, can't be filed | Downloaded, but couldn't be moved into the library | Import |
 | Filed, but not in Jellyfin | Ready, but Jellyfin hasn't noticed it | Rescan Jellyfin |
 | Anything not recognised | The original message, word for word | Open the app |
 
@@ -40,6 +40,8 @@ The household, on phones, tablets and desktops. Runs on the home NAS, reached ov
 - **Search again**: asks Sonarr or Radarr to look for a copy now.
 - **Try another copy**: deletes this download, blocks it from being picked again, and searches for
   a different one. Always asks "are you sure?" first.
+- **Import**: shows the file name and size, then moves it into the library when you confirm. Never
+  replaces anything already there.
 - **Rescan Jellyfin**: tells Jellyfin to look for new files.
 
 ### Health strip

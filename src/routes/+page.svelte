@@ -28,6 +28,14 @@
 	const words = { ok: 'working', warning: 'working, with a warning', down: 'not working', unset: 'not set up' };
 	const problems = $derived(data.health.filter((h) => h.status === 'down' || h.warnings.length));
 
+	// The same warning often comes from several apps, so say it once.
+	const messages = $derived([
+		...Map.groupBy(
+			data.health.flatMap((h) => [...(h.status === 'down' ? [h.message ?? 'Not working'] : []), ...h.warnings].map((text) => ({ text, app: APP_NAMES[h.id] }))),
+			(m) => m.text
+		)
+	]);
+
 	function ago(iso: string | undefined): string {
 		if (!iso) return '';
 		const mins = Math.round((Date.parse(data.at) - Date.parse(iso)) / 60_000);
@@ -78,9 +86,8 @@
 	<details class="problems small">
 		<summary>What's wrong with {problems.map((h) => APP_NAMES[h.id]).join(', ')}?</summary>
 		<ul>
-			{#each problems as h (h.id)}
-				{#if h.status === 'down'}<li><strong>{APP_NAMES[h.id]}:</strong> {h.message}</li>{/if}
-				{#each h.warnings as w, i (i)}<li><strong>{APP_NAMES[h.id]}:</strong> {w}</li>{/each}
+			{#each messages as [text, from] (text)}
+				<li><strong>{[...new Set(from.map((m) => m.app))].join(', ')}:</strong> {text}</li>
 			{/each}
 		</ul>
 	</details>

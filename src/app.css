@@ -1,0 +1,212 @@
+:root {
+	--bg: #faf7f5;
+	--card: #ffffff;
+	--ink: #292524;
+	--muted: #78716c;
+	--line: #e7e5e4;
+	--accent: #7b1e4b;
+	--accent-ink: #ffffff;
+	--soft: #f3e4ec;
+	--good: #15803d;
+	--warn: #b45309;
+	--bad: #b91c1c;
+	--radius: 14px;
+	--shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 2px 8px rgb(0 0 0 / 0.04);
+	color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: #1c1917;
+		--card: #292524;
+		--ink: #f5f5f4;
+		--muted: #a8a29e;
+		--line: #44403c;
+		--accent: #f0a6c8;
+		--accent-ink: #1c1917;
+		--soft: #46162e;
+		--good: #4ade80;
+		--warn: #fbbf24;
+		--bad: #fca5a5;
+		--shadow: none;
+	}
+}
+
+* {
+	box-sizing: border-box;
+}
+
+html {
+	-webkit-text-size-adjust: 100%;
+}
+
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--ink);
+	font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+	font-size: 16px;
+	line-height: 1.5;
+}
+
+a {
+	color: var(--accent);
+}
+
+h1,
+h2,
+h3 {
+	line-height: 1.2;
+	margin: 0 0 0.5rem;
+}
+
+h1 {
+	font-size: 1.6rem;
+}
+
+img {
+	max-width: 100%;
+	display: block;
+}
+
+.card {
+	background: var(--card);
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	box-shadow: var(--shadow);
+}
+
+.muted {
+	color: var(--muted);
+}
+
+.small {
+	font-size: 0.875rem;
+}
+
+.row {
+	display: flex;
+	gap: 0.5rem;
+	align-items: center;
+	flex-wrap: wrap;
+}
+
+.spread {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 0.5rem;
+	flex-wrap: wrap;
+}
+
+.stack > * + * {
+	margin-top: 1rem;
+}
+
+button,
+.button {
+	font: inherit;
+	font-size: 0.95rem;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.35rem;
+	min-height: 40px;
+	padding: 0.4rem 0.9rem;
+	border-radius: 999px;
+	border: 1px solid var(--line);
+	background: var(--card);
+	color: var(--ink);
+	cursor: pointer;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+button:hover,
+.button:hover {
+	border-color: var(--accent);
+}
+
+button.primary,
+.button.primary {
+	background: var(--accent);
+	border-color: var(--accent);
+	color: var(--accent-ink);
+	font-weight: 600;
+}
+
+button.ghost {
+	background: transparent;
+	border-color: transparent;
+}
+
+button.danger {
+	color: var(--bad);
+}
+
+button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+input,
+select,
+textarea {
+	font: inherit;
+	font-size: 16px; /* stops iPhones zooming in */
+	width: 100%;
+	padding: 0.55rem 0.7rem;
+	border-radius: 10px;
+	border: 1px solid var(--line);
+	background: var(--card);
+	color: var(--ink);
+}
+
+textarea {
+	min-height: 8rem;
+	resize: vertical;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+	width: auto;
+	accent-color: var(--accent);
+}
+
+label {
+	display: block;
+	font-weight: 600;
+	font-size: 0.9rem;
+	margin-bottom: 0.25rem;
+}
+
+.field {
+	margin-bottom: 1rem;
+}
+
+.hint {
+	font-weight: 400;
+	color: var(--muted);
+	font-size: 0.85rem;
+}
+
+.chip {
+	display: inline-block;
+	padding: 0.1rem 0.6rem;
+	border-radius: 999px;
+	background: var(--soft);
+	color: var(--ink);
+	font-size: 0.8rem;
+	white-space: nowrap;
+}
+
+.banner {
+	padding: 0.75rem 1rem;
+	border-radius: var(--radius);
+	background: var(--soft);
+	margin-bottom: 1rem;
+}
+
+.bad {
+	color: var(--bad);
+}

@@ -13,7 +13,7 @@ filing. If this app breaks or is switched off, everything else carries on as nor
 
 The household, on phones, tablets and desktops. Runs on the home NAS, reached over Tailscale.
 
-## Version 1: see it and nudge it
+## Version 1: see it and nudge it (built, not yet tried on the NAS)
 
 ### Tracking screen
 - One card per film or TV request. A series opens up to show each episode.
@@ -98,7 +98,7 @@ Sonarr and Radarr also record each download's ID, which matches it to qBittorren
 
 Version 1 is done when any stuck title shows the right reason without opening another app.
 
-## To decide
+## Decided
 
-- Should everyone see every request, or only their own? Suggested: everyone sees everything.
-- Is a password on the buttons wanted? Suggested: yes.
+- Everyone sees every request.
+- One shared password covers Settings and the buttons. Looking doesn't need it.

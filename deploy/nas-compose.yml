@@ -1,0 +1,14 @@
+# Curatum for the NAS. Paste this into Docker > Project > Create.
+# It downloads the ready-made app from GitHub, so nothing is built on the NAS.
+services:
+  curatum:
+    image: ghcr.io/jameshardy88/curatum:latest
+    container_name: curatum
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    volumes:
+      # Settings, app keys and history live here. Keep this folder private.
+      - ./data:/data
+    environment:
+      TZ: Europe/London

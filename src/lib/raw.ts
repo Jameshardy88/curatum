@@ -1,0 +1,126 @@
+// The parts of each app's replies that Curatum uses.
+
+export interface QueueRecord {
+	id: number;
+	title?: string;
+	seriesId?: number;
+	episodeId?: number;
+	seasonNumber?: number;
+	movieId?: number;
+	status?: string;
+	trackedDownloadStatus?: string;
+	trackedDownloadState?: string;
+	statusMessages?: { title?: string; messages?: string[] }[];
+	errorMessage?: string;
+	downloadId?: string;
+	size?: number;
+	sizeleft?: number;
+	timeleft?: string;
+}
+
+interface Image {
+	coverType: string;
+	remoteUrl?: string;
+}
+
+export interface Series {
+	id: number;
+	title: string;
+	year?: number;
+	tvdbId?: number;
+	tmdbId?: number;
+	imdbId?: string;
+	titleSlug?: string;
+	monitored: boolean;
+	added?: string;
+	nextAiring?: string;
+	previousAiring?: string;
+	images?: Image[];
+	statistics?: { episodeFileCount: number; episodeCount: number };
+}
+
+export interface Episode {
+	id: number;
+	seasonNumber: number;
+	episodeNumber: number;
+	title?: string;
+	airDateUtc?: string;
+	hasFile: boolean;
+	monitored: boolean;
+	episodeFile?: { relativePath?: string };
+}
+
+export interface Movie {
+	id: number;
+	title: string;
+	year?: number;
+	tmdbId?: number;
+	imdbId?: string;
+	titleSlug?: string;
+	monitored: boolean;
+	hasFile: boolean;
+	isAvailable?: boolean;
+	added?: string;
+	inCinemas?: string;
+	digitalRelease?: string;
+	physicalRelease?: string;
+	images?: Image[];
+	movieFile?: { relativePath?: string; dateAdded?: string };
+}
+
+export interface SeerrRequest {
+	id: number;
+	/** 1 pending, 2 approved, 3 declined, 4 failed, 5 completed */
+	status: number;
+	type: 'movie' | 'tv';
+	createdAt?: string;
+	/** Seerr's media status: 1 unknown, 2 pending, 3 processing, 4 part available, 5 available, 7 deleted */
+	media?: { tmdbId?: number; tvdbId?: number | null; status?: number };
+	seasons?: { seasonNumber: number }[];
+	requestedBy?: { displayName?: string };
+}
+
+export interface SeerrDetails {
+	name: string;
+	year?: number;
+	poster?: string;
+}
+
+export interface Torrent {
+	hash: string;
+	infohash_v1?: string;
+	state: string;
+	progress: number;
+	dlspeed: number;
+	num_seeds: number;
+}
+
+export interface JellyfinItem {
+	Id: string;
+	Name?: string;
+	ProductionYear?: number;
+	ProviderIds?: Record<string, string | undefined>;
+	Path?: string;
+	LocationType?: string;
+	ParentIndexNumber?: number;
+	IndexNumber?: number;
+	IndexNumberEnd?: number;
+}
+
+/** Everything collected in one go. Undefined means that app couldn't be checked. */
+export interface Raw {
+	requests?: SeerrRequest[];
+	/** Names for requests that aren't in Sonarr or Radarr, keyed "movie:603" or "tv:1399". */
+	details: Record<string, SeerrDetails>;
+	series?: Series[];
+	/** Episodes for the shows being tracked, by Sonarr series ID. */
+	episodes: Record<number, Episode[]>;
+	tvQueue: QueueRecord[];
+	movies?: Movie[];
+	filmQueue: QueueRecord[];
+	torrents?: Torrent[];
+	jellyfinFilms?: JellyfinItem[];
+	jellyfinShows?: JellyfinItem[];
+	/** Jellyfin episodes for the shows being tracked, by Sonarr series ID. */
+	jellyfinEpisodes: Record<number, JellyfinItem[]>;
+}

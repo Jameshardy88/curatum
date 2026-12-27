@@ -20,6 +20,7 @@ Run `npm test` and `npm run check` before committing.
 - `src/lib/press.svelte.ts` shared by every button: shows the reply as a pop-up message and refreshes.
 - `src/routes/+page.svelte` the list, `src/routes/title/[key]` one title's page. The look follows Seerr.
 - `src/lib/server/apps.ts` talks to each app. `snapshot.ts` collects everything. `actions.ts` the buttons.
+- `src/lib/news.ts` decides what's worth a notification (pure). `src/lib/server/push.ts` sends them. `static/sw.js` shows them.
 - `src/lib/server/db.ts` SQLite settings and history. `auth.ts` the shared password.
 - `tests/fake-apps.ts` the pretend apps. `tests/apps.test.ts` runs the real server code against them.
 

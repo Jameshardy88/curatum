@@ -37,6 +37,17 @@ const migrations = [
 		at TEXT NOT NULL
 	);
 	CREATE INDEX events_title ON events (title_key, id);
+	`,
+	`
+	CREATE TABLE phones (
+		endpoint TEXT PRIMARY KEY,
+		p256dh TEXT NOT NULL,
+		auth TEXT NOT NULL,
+		ready INTEGER NOT NULL,
+		stuck INTEGER NOT NULL,
+		added_at TEXT NOT NULL
+	);
+	CREATE TABLE told (key TEXT PRIMARY KEY);
 	`
 ];
 const version = db.pragma('user_version', { simple: true }) as number;
@@ -92,11 +103,13 @@ export interface StoryLine {
 }
 
 /**
- * Notes down anything that has changed, and returns when each item got to where it is now.
+ * Notes down anything that has changed, and returns when each item got to where it is now,
+ * plus which ones have only just become ready.
  * Items that can't be checked are left alone, so an app being down doesn't reset the clock.
  */
-export const recordStates = db.transaction((items: { titleKey: string; item: Item }[], at: string): Map<string, string> => {
+export const recordStates = db.transaction((items: { titleKey: string; item: Item }[], at: string): { since: Map<string, string>; arrived: Set<string> } => {
 	const since = new Map<string, string>();
+	const arrived = new Set<string>();
 	const find = db.prepare('SELECT code, since FROM states WHERE item_key = ?');
 	const save = db.prepare(
 		`INSERT INTO states (item_key, code, since, seen_at) VALUES (?, ?, ?, ?)
@@ -108,6 +121,7 @@ export const recordStates = db.transaction((items: { titleKey: string; item: Ite
 		const old = find.get(item.key) as { code: string; since: string } | undefined;
 		const from = old?.code === item.state.code ? old.since : at;
 		since.set(item.key, from);
+		if (old && old.code !== 'ready' && item.state.code === 'ready') arrived.add(item.key);
 		save.run(item.key, item.state.code, from, at);
 		// Things already finished when first seen have no story to tell.
 		if (old?.code !== item.state.code && (old || item.state.kind !== 'ready'))
@@ -116,7 +130,7 @@ export const recordStates = db.transaction((items: { titleKey: string; item: Ite
 	const cutoff = new Date(Date.parse(at) - 90 * 86_400_000).toISOString();
 	db.prepare('DELETE FROM events WHERE at < ?').run(cutoff);
 	db.prepare('DELETE FROM states WHERE seen_at < ?').run(cutoff);
-	return since;
+	return { since, arrived };
 });
 
 export function addEvent(titleKey: string, label: string, text: string): void {
@@ -127,7 +141,11 @@ export function addEvent(titleKey: string, label: string, text: string): void {
 export function forgetTitle(titleKey: string, itemKeys: string[]): void {
 	db.prepare('DELETE FROM events WHERE title_key = ?').run(titleKey);
 	const gone = db.prepare('DELETE FROM states WHERE item_key = ?');
-	for (const k of itemKeys) gone.run(k);
+	const told = db.prepare('DELETE FROM told WHERE key IN (?, ?)');
+	for (const k of itemKeys) {
+		gone.run(k);
+		told.run(`ready:${k}`, `stuck:${k}`);
+	}
 }
 
 /** The latest few lines of a title's story, newest first. */

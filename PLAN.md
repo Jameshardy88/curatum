@@ -59,11 +59,16 @@ The household, on phones, tablets and desktops. Runs on the home NAS, reached ov
 - Modelled on Seerr: dark slate, artwork behind each card, coloured labels, menu along the bottom on
   phones and down the side on bigger screens. Each title has its own page.
 
+### Notifications
+- Each phone turns them on for itself in Settings, and picks "ready to watch", "stuck for a while" or both.
+- Stuck means an hour for things only a person can fix, and a day for things that may sort themselves out.
+- One message per title. More than three titles at once become a single message.
+- Sent through the browser's own delivery service, scrambled so only the phone can read them.
+
 ## Version 2: choose it here too
 
 - Search for a film or show and request it, through Seerr.
 - "Show me the copies": see every copy found, why any were rejected, and pick one by hand.
-- Phone notifications: "ready to watch" and "needs attention".
 - Music, through Lidarr. There is no music library in Jellyfin, so tracking stops at Imported.
 
 ## Version 3: fix itself

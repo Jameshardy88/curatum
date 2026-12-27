@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import Notifications from '#lib/components/Notifications.svelte';
 	import { APP_NAMES, type AppId } from '#lib/types.ts';
 	import type { PageProps } from './$types';
 	let { data, form }: PageProps = $props();
@@ -31,6 +32,8 @@
 		<button class="primary">Save password</button>
 	</form>
 {:else}
+	<Notifications />
+	<h2>Your apps</h2>
 	<p class="muted">Each app has a key that lets Curatum talk to it. Copy each one in below. Keys stay on your NAS and are never shown again here.</p>
 	<form
 		method="POST"

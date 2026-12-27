@@ -3,6 +3,7 @@
 
 import { AppError, NotSetUp, arr, jellyfin, qbittorrent, seerr } from '#lib/server/apps.ts';
 import { recordStates } from '#lib/server/db.ts';
+import { announce } from '#lib/server/push.ts';
 import type { Episode, JellyfinItem, Raw, SeerrDetails, Series } from '#lib/raw.ts';
 import { buildTitles, episodeInJellyfin, finishTitles, hideKeys, jellyfinMatches, plainWarning, seriesInScope, sitesInTrouble } from '#lib/tracker.ts';
 import type { AppHealth, AppId, Snapshot } from '#lib/types.ts';
@@ -122,14 +123,18 @@ async function collect(): Promise<Snapshot> {
 	});
 	raw.details = Object.fromEntries(details);
 
-	const titles = buildTitles(raw, now);
-	const since = recordStates(titles.flatMap((t) => t.items.map((item) => ({ titleKey: t.key, item }))), now.toISOString());
+	const built = buildTitles(raw, now);
+	const { since, arrived } = recordStates(built.flatMap((t) => t.items.map((item) => ({ titleKey: t.key, item }))), now.toISOString());
+
+	const titles = finishTitles(built, (k) => since.get(k), now, (k) => asked.get(k), sitesInTrouble(Object.values(health).flatMap((h) => h.warnings)));
+	// Nobody waits for this. A phone that can't be reached mustn't hold anything up.
+	announce(titles, arrived, now).catch((e) => console.error('Notifications failed:', e instanceof Error ? e.message : 'unknown'));
 
 	for (const h of Object.values(health)) if (h.status === 'ok' && h.warnings.length) h.status = 'warning';
 	const freeKnown = free.filter((n): n is number => n !== undefined);
 	return {
 		at: now.toISOString(),
-		titles: finishTitles(titles, (k) => since.get(k), now, (k) => asked.get(k), sitesInTrouble(Object.values(health).flatMap((h) => h.warnings))),
+		titles,
 		health: Object.values(health).map((h) => ({ ...h, warnings: h.warnings.map(plainWarning) })),
 		freeBytes: freeKnown.length ? Math.min(...freeKnown) : undefined
 	};

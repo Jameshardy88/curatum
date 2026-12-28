@@ -30,7 +30,8 @@ The household, on phones, tablets and desktops. Runs on the home NAS, reached ov
 | Not released yet | Not out yet, due 14 March | None needed |
 | Not being monitored | Nobody is looking for this one | Open Sonarr or Radarr |
 | Nothing suitable found | No good copies found yet | Search again |
-| Download stalled | Nobody is sharing this copy right now | Try another copy |
+| Download stalled, first day | Not moving, as nobody is sharing this copy right now (under On its way) | Try another copy |
+| Download stalled for a day | Nobody has been sharing this copy for a day | Try another copy |
 | Contains an .exe | Fake file. Don't open it | Try another copy |
 | Downloaded, can't be filed | Downloaded, but couldn't be moved into the library | Import |
 | Filed, but not in Jellyfin | Ready, but Jellyfin hasn't noticed it | Rescan Jellyfin |
@@ -71,12 +72,10 @@ The household, on phones, tablets and desktops. Runs on the home NAS, reached ov
 - "Show me the copies": see every copy found, why any were rejected, and pick one by hand.
 - Music, through Lidarr. There is no music library in Jellyfin, so tracking stops at Imported.
 
-## Version 3: fix itself
+## Not planned: fix itself
 
-- Optional and off by default, with a log of everything it did.
-- Replace confirmed fakes automatically.
-- Replace downloads that have been stalled for more than a day.
-- A limit on retries per title, so it can't go round in circles.
+- decluttarr already runs alongside and replaces stalled downloads and ones that never start. Two apps
+  deleting downloads would get in each other's way, so Curatum gives it a day before raising the alarm.
 
 ## Safety
 

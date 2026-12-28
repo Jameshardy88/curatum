@@ -111,7 +111,10 @@ export function queueState(q: QueueRecord, torrent: Torrent | undefined, arr: 's
 	if (/metadata/i.test(all) || /metaDL/i.test(tState))
 		return { code: 'starting', kind: 'moving', step: 2, text: 'Starting the download', action: 'another' };
 	if (!moving && (/stalled/i.test(all) || tState === 'stalledDL'))
-		return stuck('stalled', 2, 'Nobody is sharing this copy right now', { action: 'another' });
+		return {
+			code: 'stalled', kind: 'waiting', step: 2, text: 'Not moving, as nobody is sharing this copy right now',
+			detail: "If it doesn't pick up in a few hours, another copy should be tried automatically.", action: 'another'
+		};
 	if (status === 'paused' || /^(paused|stopped)DL$/.test(tState))
 		return stuck('paused', 2, 'The download is paused', { open: 'qbittorrent' });
 	if (status === 'delay')
@@ -169,7 +172,10 @@ export function escalate(s: State, since: string | undefined, now: Date): State 
 	const waited = since ? age(since, now) : 0;
 	if (s.code === 'filed' && waited > 15 * 60_000)
 		return { ...s, kind: 'attention', text: "Ready, but Jellyfin hasn't noticed it" };
-	if (s.code === 'starting' && waited > DAY)
+	// A separate app, decluttarr, normally swaps these within hours. After a day, it needs a person.
+	if (s.code === 'stalled' && waited >= DAY)
+		return { ...s, kind: 'attention', text: 'Nobody has been sharing this copy for a day', detail: undefined };
+	if (s.code === 'starting' && waited >= DAY)
 		return { ...s, kind: 'attention', text: "This copy won't start. Probably nobody is sharing it" };
 	return s;
 }

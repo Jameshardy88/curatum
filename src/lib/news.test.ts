@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { findNews } from './news.ts';
+import { escalate, queueState } from './tracker.ts';
 import type { Item, State, Title } from './types.ts';
 
 const now = new Date('2026-06-10T12:00:00Z');
@@ -40,4 +41,13 @@ it('rolls lots of titles into one message', () => {
 	expect(r.messages).toHaveLength(1);
 	expect(r.messages[0]).toMatchObject({ title: '4 things are ready to watch', url: '/?tab=ready' });
 	expect(r.tell).toHaveLength(4);
+});
+
+it('gives a stalled download a day to be swapped automatically, then says so once', () => {
+	const stalled = queueState({ id: 1, status: 'warning', trackedDownloadStatus: 'warning', errorMessage: 'The download is stalled with no connections' }, undefined, 'radarr');
+	const after = (hours: number) => film(1, escalate(stalled, ago(hours), now), ago(hours));
+	expect(after(23).state.kind).toBe('waiting');
+	expect(find([after(23)]).messages).toEqual([]);
+	expect(after(24).state).toMatchObject({ kind: 'attention', action: 'another' });
+	expect(find([after(24)]).messages.map((m) => m.body)).toEqual(['Nobody has been sharing this copy for a day']);
 });

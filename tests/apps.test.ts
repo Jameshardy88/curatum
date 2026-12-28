@@ -32,7 +32,7 @@ it('works out where everything is', async () => {
 	expect(s.freeBytes).toBe(2.4e12);
 	expect(await codes()).toEqual({
 		'The Lost Legion': 'ready', Aqueduct: 'notfound', 'Nine Hills': 'unreleased', 'Colosseum Nights': 'fake',
-		'The Senator': 'unmonitored', 'Via Appia': 'downloading', 'Gladiator School': 'cantfile', 'House of Marius': 'stalled', 'Baths and Recreation': 'ready', 'Forum Romance': 'approval'
+		'The Senator': 'unmonitored', 'Via Appia': 'downloading', 'Gladiator School': 'cantfile', 'House of Marius': 'cantfile', 'Baths and Recreation': 'ready', 'Forum Romance': 'approval'
 	});
 	const show = s.titles.find((t) => t.name === 'House of Marius')!;
 	expect(Object.fromEntries(show.items.map((i) => [i.key.split(':')[2], i.state.code]))).toEqual({
